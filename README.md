@@ -3,7 +3,7 @@
   <h1>Luvra</h1>
   <p>Paint your lights, tune your fans, and watch temperatures in one Linux desktop app.</p>
   <p>
-    <a href="https://github.com/DrShadowXZ/Luvra/releases/tag/v1.0.0-rc.1"><strong>Download for Linux x86-64 ↗</strong></a>
+    <a href="https://github.com/DrShadowXZ/Luvra/releases"><strong>Linux x86-64 releases ↗</strong></a>
     &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a>
     &nbsp; · &nbsp; <a href="REVIEW.md">Build from source</a>
   </p>
@@ -14,7 +14,7 @@
 
 ## Get started
 
-Download **Luvra-1.0.0-x86_64.AppImage** from the [release page](https://github.com/DrShadowXZ/Luvra/releases/tag/v1.0.0-rc.1). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
+Once published, download **Luvra-1.0.0-x86_64.AppImage** from the [release page](https://github.com/DrShadowXZ/Luvra/releases). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
 
 ```sh
 chmod +x Luvra-1.0.0-x86_64.AppImage
@@ -42,7 +42,7 @@ Some controllers briefly display their firmware colors at startup or after deep 
 
 ## Source and licenses
 
-Luvra’s original code and artwork use the [MIT license](LICENSE). Bundled components retain their own licenses. The [release assets](https://github.com/DrShadowXZ/Luvra/releases/tag/v1.0.0-rc.1) include dependency sources, notices and checksums. See the [build and redistribution guide](REVIEW.md) for the complete set.
+Luvra’s original code and artwork use the [MIT license](LICENSE). Bundled components retain their own licenses. The planned [release assets](https://github.com/DrShadowXZ/Luvra/releases) include dependency sources, notices and checksums. See the [build and redistribution guide](REVIEW.md) for the complete set.
 
 ---
 
