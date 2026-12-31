@@ -8,5 +8,6 @@ runtime=${RUNTIME:-launcher/build/runtime}
 test "$(stat -c %s "$runtime")" = 1048576
 (cd Luma.AppDir && sed 's/ /  /' third-party/inventory.sha256 | sha256sum -c --quiet && test -s third-party/rust-selected.json)
 mksquashfs Luma.AppDir "$tmp/data" -comp gzip -noappend -processors 5 -no-progress -all-root -no-xattrs -mkfs-time 0 -all-time 0
-cat "$runtime" "$tmp/data" > "$out"
+python3 align-runtime.py "$runtime" "$tmp/runtime"
+cat "$tmp/runtime" "$tmp/data" > "$out"
 chmod +x "$out"

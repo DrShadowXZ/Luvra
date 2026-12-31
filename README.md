@@ -14,7 +14,7 @@
 
 ## Get started
 
-Once published, download **Luvra-1.0.0-x86_64.AppImage** from the [release page](https://github.com/DrShadowXZ/Luvra/releases). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
+Download **Luvra-1.0.0-x86_64.AppImage** from the [release page](https://github.com/DrShadowXZ/Luvra/releases/tag/v1.0.0-rc.1). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
 
 ```sh
 chmod +x Luvra-1.0.0-x86_64.AppImage
@@ -42,7 +42,7 @@ Some controllers briefly display their firmware colors at startup or after deep 
 
 ## Source and licenses
 
-Luvra’s original code and artwork use the [MIT license](LICENSE). Bundled components retain their own licenses. The planned [release assets](https://github.com/DrShadowXZ/Luvra/releases) include dependency sources, notices and checksums. See the [build and redistribution guide](REVIEW.md) for the complete set.
+Luvra’s original code and artwork use the [MIT license](LICENSE). Bundled components retain their own licenses. The [release assets](https://github.com/DrShadowXZ/Luvra/releases/tag/v1.0.0-rc.1) include dependency sources, notices and checksums. See the [build and redistribution guide](REVIEW.md) for the complete set.
 
 ---
 
