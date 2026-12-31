@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up saved Luvra settings
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/luma/current/AppRun --backup

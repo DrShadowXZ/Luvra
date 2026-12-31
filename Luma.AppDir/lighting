@@ -1,0 +1,3 @@
+#!/bin/bash
+set -eu
+exec "$HOME/.local/share/luma/current/AppRun" --sleep --login

@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+current=$HOME/.local/share/luma/current
+if [[ ${1:-} != --self-test ]] && cmp -s Luma.AppDir/VERSION "$current/VERSION"; then
+ exec "$current/AppRun" "$@"
+fi
+export FLATPAK_ROOT=${FLATPAK_ROOT:-/var/lib/flatpak}
+private_root=""
+missing=()
+while read -r path hash; do
+ case $path in app/*|runtime/*) [[ -d $FLATPAK_ROOT/$path/files ]] || missing+=("$path");; esac
+done < components
+if ((${#missing[@]})) && command -v flatpak >/dev/null && [[ ${1:-} != --self-test ]]; then
+ question="Download the lighting engine, its plugins, cooling engine and KDE 6.12 from Flathub into a temporary Flatpak directory? This may require several GB. Luvra keeps a private copy of the runtime."
+ consent() {
+   if command -v kdialog >/dev/null; then kdialog --yesno "$question"
+   elif command -v zenity >/dev/null; then zenity --question --text="$question"
+   elif [[ -t 0 ]]; then read -r -p "$question [y/N] " answer && [[ $answer == [yY] ]]
+   else return 1; fi
+ }
+ if consent; then
+   private_root=$(mktemp -d)
+   FLATPAK_ROOT=$private_root
+   trap 'rm -rf -- "$private_root"' EXIT
+   (
+     export FLATPAK_USER_DIR="$FLATPAK_ROOT"
+     flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+     flatpak --user install --noninteractive --no-related flathub org.kde.Platform//6.12 org.openrgb.OpenRGB//stable io.github.wiiznokes.fan-control//stable org.openrgb.OpenRGB.Plugin.Effects//5 org.openrgb.OpenRGB.Plugin.VisualMap//5
+   )
+   missing=()
+ fi
+fi
+for cmd in patchelf readelf python3 tar; do command -v "$cmd" >/dev/null || missing+=("$cmd"); done
+if ((${#missing[@]})); then
+ message="Setup needs these local components. See README.md for installation instructions.
+${missing[*]}"
+ echo "$message" >&2
+ if command -v kdialog >/dev/null; then kdialog --error "$message"
+ elif command -v zenity >/dev/null; then zenity --error --text="$message"; fi
+ exit 1
+fi
+bash bundle.sh
+if [[ -n $private_root ]]; then rm -rf -- "$private_root"; trap - EXIT; fi
+if [[ ${1:-} == --self-test ]]; then exec ./Luma.AppDir/AppRun "$@"; fi
+./Luma.AppDir/AppRun --install-runtime
+exec "$current/AppRun" "$@"

@@ -1,0 +1,52 @@
+#!/bin/bash
+set -eu
+cd -P "$(dirname "$0")"
+umask 077
+base=$HOME/.config/luma
+if [[ "${1:-}" == --install-runtime ]]; then
+  dest=$HOME/.local/share/luma
+  mkdir -p "$dest"
+  tmp=$(mktemp -d "$dest/runtime.XXXXXXXX")
+  cp -a ./. "$tmp/"
+  chmod -R u+rwX "$tmp"
+  ln -s "$tmp" "$tmp.link"
+  mv -Tf "$tmp.link" "$dest/current"
+  mkdir -p "$HOME/.config/systemd/user"
+  install -m644 "$tmp"/luma-cooling.service "$HOME/.config/systemd/user/"
+  install -m644 "$tmp"/luma-motion.service "$tmp"/luma-sleep.service "$HOME/.config/systemd/user/"
+  if command -v systemctl >/dev/null; then systemctl --user daemon-reload && systemctl --user enable luma-sleep.service && systemctl --user restart luma-sleep.service || true; fi
+  exec "$tmp/AppRun" --init
+fi
+if [[ $# == 0 ]]; then
+  for file in VERSION AppRun *.py *.service index.html lighting cooling; do
+    if ! cmp -s "$file" "$HOME/.local/share/luma/current/$file"; then
+      "$PWD/AppRun" --install-runtime
+      break
+    fi
+  done
+fi
+export LUVRA_DESKTOP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CONFIG_HOME=$base XDG_CACHE_HOME=$HOME/.cache/luma XDG_STATE_HOME=$HOME/.local/state/luma
+if [[ "${1:-}" != --self-test ]]; then
+ mkdir -p "$base/OpenRGB/profiles" "$base/OpenRGB/plugins/settings/effect-profiles" "$base/fan-control" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+ cp -rn defaults/OpenRGB/. "$base/OpenRGB/"
+fi
+launch() {
+ local binary=$1
+ shift
+ exec "$PWD/loaders/$binary" --library-path "$PWD/lib" "$PWD/bin/$binary" "$@"
+}
+if [[ -r /etc/fonts/fonts.conf ]]; then export FONTCONFIG_FILE=/etc/fonts/fonts.conf FONTCONFIG_PATH=/etc/fonts; fi
+export QT_PLUGIN_PATH=$PWD/plugins QTWEBENGINEPROCESS_PATH=$PWD/webengine
+export QTWEBENGINE_RESOURCES_PATH=$PWD/resources QTWEBENGINE_LOCALES_PATH=$PWD/translations/qtwebengine_locales
+unset QT_QPA_PLATFORMTHEME
+if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} && ${1:-} != --self-test ]]; then export QT_QPA_PLATFORMTHEME=xdgdesktopportal; fi
+case "${1:-}" in
+ --init) exit 0;;
+ --motion) launch python3.14 -IB "$PWD/motion.py";;
+ --sleep) shift; launch python3.14 -IB "$PWD/sleep.py" "$@";;
+ --backup) launch python3.14 -IB "$PWD/backup.py";;
+ --rgb) shift; launch openrgb --config "$base/OpenRGB" "$@";;
+ --fans) shift; launch fan-control --path "$base/fan-control" "$@";;
+esac
+launch python3.14 -IB "$PWD/main.py" "$@"

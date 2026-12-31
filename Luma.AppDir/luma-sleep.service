@@ -1,0 +1,10 @@
+[Unit]
+Description=Luvra suspend and resume lighting
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+[Service]
+ExecStart=%h/.local/share/luma/current/AppRun --sleep
+Restart=on-failure
+RestartSec=8
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+cd -P "$(dirname "$0")"
+if [[ $1 == start ]]; then
+ if pgrep -u "$UID" -x fan-control >/dev/null; then exit 1; fi
+fi
+exec "$PWD/loaders/python3.14" --library-path "$PWD/lib" "$PWD/bin/python3.14" -IB "$PWD/thermal.py" "$1"

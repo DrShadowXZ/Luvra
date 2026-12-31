@@ -1,0 +1,23 @@
+Luvra 1.0.0 for Linux x86-64 · Developer DrShadowXZ
+See LICENSE for original MIT code and artwork. Other components retain their own terms.
+Separate executables include OpenRGB with Effects and Visual Map and wiiznokes Fan Control.
+See third-party/ for upstream manifests, notices, license texts and source indexes.
+The Qt WebEngine Chromium notices are under org.kde.Platform/licenses/flatpak-kde-runtime/qtwebengine.
+The bundled PySide6 objects have their RPATH removed. The launcher selects local shared libraries.
+For inspection and library replacement, run ./Luvra.AppImage --appimage-extract in a fresh directory.
+Replace compatible libraries under squashfs-root/lib or plugins under squashfs-root/plugins.
+Use squashfs-root/AppRun --self-test to check the replacement without installing it.
+For normal use run squashfs-root/AppRun --install-runtime before squashfs-root/AppRun.
+This replaces the per-user runtime. Back up user configuration before testing modified builds.
+No signature check restricts library replacement. Preserve rights to debug library modifications.
+Qt, PySide6 and Shiboken shared libraries are used under LGPLv3 where offered.
+See third-party/org.kde.Platform/licenses/flatpak-kde-runtime/qtwebengine/LICENSES
+for LGPLv3 and GPLv3. Other libraries including glibc retain their upstream terms.
+OpenRGB and plugins are GPLv2 or later. Fan Control is GPLv3. The separate
+unsquashfs program is GPLv2 or later. See third-party/launcher for its terms,
+musl copyright, and the zlib license. musl and zlib have downstream patches.
+See third-party/{chromium-credits,library-credits,additional,crate-notices,
+git-notices,candidate-notices} and rust-selected.json for component credits.
+Matching source and build instructions accompany the same release in
+Luvra-1.0.0-source.zip, Launcher.tar, Applications.tar, Qt.tar, Chromium.tar.gz,
+Runtime.tar and Notices.tar.gz. See REVIEW.md in the source package.

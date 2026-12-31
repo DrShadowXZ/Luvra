@@ -1,0 +1,24 @@
+name: Source checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -B test_engine.py
+          python3 -B test_cooling.py
+          python3 -m py_compile Luma.AppDir/*.py
+          for file in *.sh Luma.AppDir/{AppRun,lighting,cooling,webengine}; do bash -n "$file"; done
+          python3 -c "from pathlib import Path; print(Path('Luma.AppDir/index.html').read_text().split('<script>')[-1].split('</script>')[0])" > /tmp/luma.js
+          node --check /tmp/luma.js
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          bash -n bootstrap
+          bash build-public.sh
+          ./Luvra-1.0.0-setup.AppImage --appimage-extract
+          cmp LICENSE squashfs-root/LICENSE
+          test ! -e squashfs-root/Luma.AppDir/bin/openrgb

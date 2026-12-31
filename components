@@ -1,0 +1,6 @@
+Flatpak build inputs for the local reference build on Linux x86_64
+runtime/org.kde.Platform/x86_64/6.12/active 03b61ebf8fe621defc8368c736a75a8f2690f9b9e251080a9e33a39ff4783dd7
+app/org.openrgb.OpenRGB/current/active 1b36d92407728bf71cf5b1f119d7dfacb148335134a9ce16f6cf2f0570ef83d3
+app/io.github.wiiznokes.fan-control/current/active 4ebd29246e38231e2dc6139c43db4cbc8214e0df11f51287d137ba1d2faa5113
+runtime/org.openrgb.OpenRGB.Plugin.Effects/x86_64/5/active 6d0c1bea0bdb9be54241227252a55b99bee06ad4cb6aa420d8db1eb4618b3a95
+runtime/org.openrgb.OpenRGB.Plugin.VisualMap/x86_64/5/active 9a7211b83bea606191bf7de25c21df94542faa7da116d13335aae2e2aaf8483b

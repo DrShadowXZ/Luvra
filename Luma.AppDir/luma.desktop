@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Luvra
+Comment=Lighting and fan control
+Exec=AppRun
+Icon=luma
+Categories=Utility;
+Terminal=false

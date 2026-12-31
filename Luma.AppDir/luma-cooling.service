@@ -1,0 +1,21 @@
+[Unit]
+StartLimitIntervalSec=180
+StartLimitBurst=12
+Description=Luvra cooling engine
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+# A hung or crashed worker needs cleanup before a bounded restart.
+# Configuration and sensor errors leave firmware in control.
+Restart=on-abnormal
+WatchdogSec=15s
+WatchdogSignal=SIGKILL
+RestartSec=5s
+RuntimeDirectory=luma-cooling
+ExecStart=%h/.local/share/luma/current/cooling start
+ExecStopPost=%h/.local/share/luma/current/cooling restore
+TimeoutStopSec=12s
+
+[Install]
+WantedBy=graphical-session.target

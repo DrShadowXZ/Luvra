@@ -1,0 +1,11 @@
+[Unit]
+Description=Luvra software lighting effects
+PartOf=graphical-session.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+[Service]
+Restart=on-failure
+RestartSec=12
+ExecStart=%h/.local/share/luma/current/AppRun --motion
+TimeoutStopSec=2
+KillMode=mixed

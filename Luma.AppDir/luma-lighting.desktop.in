@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Luvra lighting
+Exec=@HOME@/.local/share/luma/current/lighting
+Terminal=false
+StartupNotify=false

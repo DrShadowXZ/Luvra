@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch Luvra saved settings
+
+[Path]
+PathChanged=%h/.config/luma/OpenRGB/profiles
+PathChanged=%h/.config/luma/OpenRGB/OpenRGB.json
+PathChanged=%h/.config/luma/fan-control
+
+[Install]
+WantedBy=default.target
