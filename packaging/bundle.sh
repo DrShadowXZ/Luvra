@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")"/Luma.AppDir
+cd "$(dirname "$0")"/../Luma.AppDir
 root=${FLATPAK_ROOT:-/var/lib/flatpak}
 K=$root/runtime/org.kde.Platform/x86_64/6.12/active/files
 L=$K/lib/x86_64-linux-gnu
@@ -45,4 +45,4 @@ mkdir -p loaders
 for binary in openrgb fan-control python3.14;do cp lib/ld-linux-x86-64.so.2 "loaders/$binary";done
 ln -sfn luma.svg .DirIcon
 patchelf --remove-rpath lib/python3.14/site-packages/PySide6/*.so
-bash ../notices.sh
+bash ../packaging/notices.sh

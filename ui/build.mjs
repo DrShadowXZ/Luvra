@@ -80,4 +80,7 @@ for (const name of names.length ? names : Object.keys(DESIGNS)) {
   writeFileSync(join(to, name + '.html'), html)
   console.log(`${relative(process.cwd(), join(to, name + '.html'))}  ${(html.length / 1e6).toFixed(1)} MB`)
 }
-if (!demo) copyFileSync(at('fonts/LICENSE.txt'), at('../Luma.AppDir/pages/fonts.txt'))
+if (!demo) {
+  copyFileSync(at('fonts/LICENSE.txt'), at('../Luma.AppDir/pages/fonts.txt'))
+  copyFileSync(at('engine/BLOOD-LICENSE.txt'), at('../Luma.AppDir/pages/blood.txt'))
+}
