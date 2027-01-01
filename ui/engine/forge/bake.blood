@@ -1,0 +1,288 @@
+/// Light transfer: how strongly each LED channel, studio light and the sky reaches every vertex,
+/// shadows and bounces included. The page multiplies this by live colours.
+namespace forge
+
+pub const PAINT: u32 = 0
+pub const METAL: u32 = 1
+pub const LED: u32 = 2
+pub const GLASS: u32 = 3
+pub const FLOOR: u32 = 4
+pub const BLADE: u32 = 5
+pub const KEYCAP: u32 = 6
+pub const DECAL: u32 = 7
+pub const SCREEN: u32 = 8
+pub const RUBBER: u32 = 9
+pub const WALL: u32 = 10
+pub const WOOD: u32 = 11
+pub const FABRIC: u32 = 12
+pub const ACCENT: u32 = 13
+pub const BOARD: u32 = 14
+pub const BRASS: u32 = 15
+pub const SHELL: u32 = 16
+pub const LEAF_GREEN: u32 = 17
+pub const PAPER: u32 = 18
+pub const DARK: u32 = 19
+/// Label-atlas art lit by an LED behind it.
+pub const GLYPH: u32 = 20
+pub const PLANKS: u32 = 21
+pub const RUG: u32 = 22
+pub const VINYL: u32 = 23
+/// The view through a window: the lower part of the picture on the displays.
+pub const VIEW: u32 = 24
+
+@derive(Copy)
+pub struct Matter {
+    albedo: f32
+    glows: bool = false
+    solid: bool = true
+    /// Lets some light through from behind.
+    thin: f32 = 0.0
+}
+
+pub fn matter(id: u32) -> Matter {
+    match id {
+        LED => Matter { albedo: 0.7, glows: true },
+        GLASS => Matter { albedo: 0.0, solid: false },
+        DECAL => Matter { albedo: 0.5, solid: false },
+        VIEW => Matter { albedo: 0.0, solid: false },
+        GLYPH => Matter { albedo: 0.2, solid: false },
+        BLADE => Matter { albedo: 0.5, thin: 0.55 },
+        KEYCAP => Matter { albedo: 0.3 },
+        METAL => Matter { albedo: 0.45 },
+        WALL => Matter { albedo: 0.72 },
+        SHELL => Matter { albedo: 0.7 },
+        PAPER => Matter { albedo: 0.75, thin: 0.3 },
+        WOOD => Matter { albedo: 0.42 },
+        FABRIC => Matter { albedo: 0.4 },
+        ACCENT => Matter { albedo: 0.45 },
+        BRASS => Matter { albedo: 0.5 },
+        PLANKS => Matter { albedo: 0.34 },
+        RUG => Matter { albedo: 0.5 },
+        LEAF_GREEN => Matter { albedo: 0.25, thin: 0.4 },
+        FLOOR => Matter { albedo: 0.12 },
+        _ => Matter { albedo: 0.16 },
+    }
+}
+
+/// One small emitter standing in for a piece of a light.
+@derive(Copy)
+priv struct Spot {
+    p: V3
+    n: V3
+    area: f32
+    channel: u32
+}
+
+const PER_CHANNEL: u64 = 20
+const AREA_GRID: u64 = 6
+const RAYS: u64 = 224
+const BLOCK: u64 = 32
+const NOTHING: u32 = 4294967295
+const SKY: u32 = 4294967294
+
+pub struct Baked {
+    /// `channels` values per vertex: LEDs, then studio lights, then sky.
+    light: Vec<f32>
+    channels: u64
+}
+
+priv fn channel_of(m: Mesh, led: f32) -> u32 {
+    if m.routes.len() == 0 { return NOTHING }
+    m.routes[std.f32.clamp(led, 0.0, (m.routes.len() - 1).to_f32()).to_u64()]
+}
+
+priv fn spots(m: Mesh) -> Vec<Spot> {
+    let groups: Vec<Vec<(u64, f32)>> = []
+    for _ in 0..m.channels { groups.push([]) }
+    for t in 0..m.idx.len() / 3 {
+        let a = m.verts[m.idx[t * 3].to_u64()]
+        if !matter(a.mat).glows { continue }
+        let b = m.verts[m.idx[t * 3 + 1].to_u64()]
+        let c = m.verts[m.idx[t * 3 + 2].to_u64()]
+        let size = b.p.sub(a.p).cross(c.p.sub(a.p)).length() * 0.5
+        let ch = channel_of(m, (a.led + b.led + c.led) / 3.0)
+        if ch != NOTHING && size > 1e-7 { groups[ch.to_u64()].push((t, size)) }
+    }
+    let out: Vec<Spot> = []
+    for ch in 0..groups.len() {
+        let total: f32 = 0.0
+        for g in groups[ch] { total += g.1 }
+        if total <= 0.0 { continue }
+        let share = total / PER_CHANNEL.to_f32()
+        let at: f32 = 0.0
+        let next = share * 0.5
+        let k: u64 = 0
+        for g in groups[ch] {
+            at += g.1
+            while next <= at && k < PER_CHANNEL {
+                let a = m.verts[m.idx[g.0 * 3].to_u64()]
+                let b = m.verts[m.idx[g.0 * 3 + 1].to_u64()]
+                let c = m.verts[m.idx[g.0 * 3 + 2].to_u64()]
+                // A fixed low-discrepancy point inside the triangle.
+                let r1 = std.f32.fract(k.to_f32() * 0.754877666 + 0.5)
+                let r2 = std.f32.fract(k.to_f32() * 0.569840296 + 0.5)
+                let q = std.f32.sqrt(r1)
+                let p = a.p.mul(1.0 - q).add(b.p.mul(q * (1.0 - r2))).add(c.p.mul(q * r2))
+                out.push(Spot { p, n: a.n.add(b.n).add(c.n).unit(), area: share, channel: ch.to_u32() })
+                next += share
+                k += 1
+            }
+        }
+    }
+    for i in 0..m.areas.len() {
+        let a = m.areas[i]
+        let n = a.u.cross(a.v)
+        let cell = n.length() / (AREA_GRID * AREA_GRID).to_f32()
+        for x in 0..AREA_GRID {
+            for y in 0..AREA_GRID {
+                let s = (x.to_f32() + 0.5) / AREA_GRID.to_f32()
+                let t = (y.to_f32() + 0.5) / AREA_GRID.to_f32()
+                out.push(Spot { p: a.o.add(a.u.mul(s)).add(a.v.mul(t)), n: n.unit(), area: cell, channel: (m.channels + i).to_u32() })
+            }
+        }
+    }
+    out
+}
+
+pub fn bake(m: Mesh) -> Baked needs { std.tasks.Tasks } {
+    let channels = m.channels + m.areas.len() + 1
+    let count = m.verts.len()
+    let bvh = Bvh.build(m.verts, m.idx, { v => matter(v.mat).solid && !(matter(v.mat).glows) })
+    // Devices on the desk may not be connected. What they stand on is lit as if they were gone;
+    // the page adds a contact shadow under the ones it shows.
+    let loose: Vec<bool> = []
+    let ground: Vec<bool> = []
+    for p in m.parts {
+        loose.push(p.name.starts_with("keyboard") || p.name.starts_with("pad") || p.name.starts_with("mouse") || p.name.starts_with("headset") || p.name.starts_with("speaker"))
+        ground.push(p.name == "world" || p.name == "pad")
+    }
+    let bare = Bvh.build(m.verts, m.idx, { v => matter(v.mat).solid && !(matter(v.mat).glows) && !loose[v.part.to_u64()] })
+    let open: [bool] = ground
+    let lamps = spots(m)
+    let verts: [Vert] = m.verts
+    let idx: [u32] = m.idx
+    let direct: Vec<f32> = Vec.filled(count * channels, 0.0)
+    let lamps_view: [Spot] = lamps
+    std.tasks.par_for_chunks_mut(mut direct, BLOCK * channels) { block, mut out =>
+        for k in 0..out.len() / channels {
+            let w = verts[block * BLOCK + k]
+            let thin = matter(w.mat).thin
+            let o = w.p.add(w.n.mul(0.03))
+            let back = w.p.sub(w.n.mul(0.03))
+            for s in lamps_view {
+                let d = s.p.sub(w.p)
+                let r2 = d.dot(d).max(1e-4)
+                let facing = w.n.dot(d)
+                let away = 0.0 - s.n.dot(d)
+                if away <= 0.0 { continue }
+                let gain: f32 = if facing > 0.0 { 1.0 } else { thin }
+                if gain == 0.0 { continue }
+                let form = std.f32.abs(facing) * away / r2 * s.area / (std.f32.PI * r2 + s.area) * gain
+                if form < 2e-6 { continue }
+                let from = if facing > 0.0 { o } else { back }
+                let ray = s.p.add(s.n.mul(0.02)).sub(from)
+                let len = ray.length()
+                let way = ray.mul(1.0 / len)
+                let hit = if open[w.part.to_u64()] { bare.cast(from, way, len * 0.999, true) } else { bvh.cast(from, way, len * 0.999, true) }
+                if hit is .Some(_) { continue }
+                out[k * channels + s.channel.to_u64()] += form
+            }
+        }
+    }
+    // One fixed set of cosine-weighted directions for every vertex keeps the result smooth.
+    let dirs: Vec<V3> = []
+    for i in 0..RAYS {
+        let r = std.f32.sqrt((i.to_f32() + 0.5) / RAYS.to_f32())
+        let a = i.to_f32() * 2.39996323
+        dirs.push(v3(r * std.f32.cos(a), std.f32.sqrt((1.0 - r * r).max(0.0)), r * std.f32.sin(a)))
+    }
+    let rays: [V3] = dirs
+    // Per ray: the triangle it reaches and where on it, packed as two 16-bit fractions.
+    let hits: Vec<u32> = Vec.filled(count * RAYS * 2, NOTHING)
+    std.tasks.par_for_chunks_mut(mut hits, BLOCK * RAYS * 2) { block, mut out =>
+        for k in 0..out.len() / (RAYS * 2) {
+            let w = verts[block * BLOCK + k]
+            let side = if std.f32.abs(w.n.y) > 0.8 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) }
+            let x = side.cross(w.n).unit()
+            let z = x.cross(w.n)
+            let o = w.p.add(w.n.mul(0.03))
+            for i in 0..RAYS {
+                let q = rays[i]
+                let d = x.mul(q.x).add(w.n.mul(q.y)).add(z.mul(q.z))
+                let at = (k * RAYS + i) * 2
+                let hit = if open[w.part.to_u64()] { bare.cast(o, d, 1e6, false) } else { bvh.cast(o, d, 1e6, false) }
+                match hit {
+                    .Some(h) => {
+                        let a = verts[idx[h.tri.to_u64() * 3].to_u64()]
+                        if a.n.dot(d) < 0.0 || matter(a.mat).thin > 0.0 {
+                            out[at] = h.tri
+                            out[at + 1] = (h.u * 65535.0).to_u32() * 65536 + (h.v * 65535.0).to_u32()
+                        }
+                    },
+                    .None => {
+                        out[at] = SKY
+                        out[at + 1] = (std.f32.clamp(d.y * 0.5 + 0.5, 0.0, 1.0) * 65535.0).to_u32()
+                    },
+                }
+            }
+        }
+    }
+    let now = direct.clone()
+    let found: [u32] = hits
+    let base: [f32] = direct
+    for _ in 0..3 {
+        let prior: [f32] = now
+        let next: Vec<f32> = Vec.filled(count * channels, 0.0)
+        std.tasks.par_for_chunks_mut(mut next, BLOCK * channels) { block, mut out =>
+            for k in 0..out.len() / channels {
+                let me = block * BLOCK + k
+                gather(mut out[k * channels..(k + 1) * channels], verts, idx, found[me * RAYS * 2..(me + 1) * RAYS * 2], prior, base[me * channels..(me + 1) * channels])
+            }
+        }
+        now = next
+    }
+    for r in m.rotors { average(mut now, channels, r) }
+    Baked { light: now, channels }
+}
+
+/// One vertex, one bounce: averages what its rays see and adds what it gets directly.
+priv fn gather(mut row: [f32], verts: [Vert], idx: [u32], found: [u32], prior: [f32], own: [f32]) {
+    let channels = row.len()
+    for i in 0..RAYS {
+        let t = found[i * 2]
+        if t == NOTHING { continue }
+        let packed = found[i * 2 + 1]
+        if t == SKY {
+            let h = packed.to_f32() / 65535.0
+            row[channels - 1] += h * h
+            continue
+        }
+        let u = (packed / 65536).to_f32() / 65535.0
+        let v = (packed % 65536).to_f32() / 65535.0
+        let k = t.to_u64() * 3
+        let ia = idx[k].to_u64()
+        let ib = idx[k + 1].to_u64()
+        let ic = idx[k + 2].to_u64()
+        let albedo = matter(verts[ia].mat).albedo
+        let wa = (1.0 - u - v) * albedo
+        let wb = u * albedo
+        let wc = v * albedo
+        let ra = prior[ia * channels..(ia + 1) * channels]
+        let rb = prior[ib * channels..(ib + 1) * channels]
+        let rc = prior[ic * channels..(ic + 1) * channels]
+        for c in 0..channels { row[c] += ra[c] * wa + rb[c] * wb + rc[c] * wc }
+    }
+    for c in 0..channels { row[c] = row[c] / RAYS.to_f32() + own[c] }
+}
+
+/// A spinning part has identical blades. Giving each the mean of all of them
+/// stops the light from turning with the fan.
+priv fn average(mut light: Vec<f32>, channels: u64, r: Rotor) {
+    for v in 0..r.stride {
+        for c in 0..channels {
+            let sum: f32 = 0.0
+            for b in 0..r.blades { sum += light[(r.start + b * r.stride + v) * channels + c] }
+            for b in 0..r.blades { light[(r.start + b * r.stride + v) * channels + c] = sum / r.blades.to_f32() }
+        }
+    }
+}

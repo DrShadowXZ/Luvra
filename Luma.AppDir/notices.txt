@@ -1,4 +1,4 @@
-Luvra 1.0.0 for Linux x86-64 · Developer DrShadowXZ
+Luvra 1.1.0 for Linux x86-64 · Developer DrShadowXZ
 See LICENSE for original MIT code and artwork. Other components retain their own terms.
 Separate executables include OpenRGB with Effects and Visual Map and wiiznokes Fan Control.
 See third-party/ for upstream manifests, notices, license texts and source indexes.
@@ -19,5 +19,7 @@ musl copyright, and the zlib license. musl and zlib have downstream patches.
 See third-party/{chromium-credits,library-credits,additional,crate-notices,
 git-notices,candidate-notices} and rust-selected.json for component credits.
 Matching source and build instructions accompany the same release in
-Luvra-1.0.0-source.zip, Launcher.tar, Applications.tar, Qt.tar, Chromium.tar.gz,
+Luvra-1.1.0-source.zip, Launcher.tar, Applications.tar, Qt.tar, Chromium.tar.gz,
 Runtime.tar and Notices.tar.gz. See REVIEW.md in the source package.
+The interface fonts use the SIL Open Font License 1.1 and the Apache License 2.0.
+See pages/fonts.txt for their authors and terms.

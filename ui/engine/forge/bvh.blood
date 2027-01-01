@@ -1,0 +1,246 @@
+/// Ray queries against the finished mesh.
+namespace forge
+
+const LEAF: u64 = 4
+
+pub struct Bvh {
+    /// Six bounds per node: low xyz, high xyz.
+    bounds: Vec<f32>
+    /// Per node: first child or first triangle, and the triangle count (0 for a branch).
+    first: Vec<u32>
+    count: Vec<u32>
+    /// Per ordered triangle: corner, edge, edge.
+    tris: Vec<f32>
+    order: Vec<u32>
+}
+
+@derive(Copy)
+pub struct Hit {
+    t: f32
+    tri: u32
+    u: f32
+    v: f32
+    front: bool
+}
+
+@derive(Copy)
+priv struct Box3 {
+    lo: V3
+    hi: V3
+}
+
+priv fn Box3.empty() -> Box3 { Box3 { lo: v3(1e9, 1e9, 1e9), hi: v3(-1e9, -1e9, -1e9) } }
+priv fn Box3.grow(b: Box3, p: V3, q: V3) -> Box3 {
+    Box3 {
+        lo: v3(b.lo.x.min(p.x), b.lo.y.min(p.y), b.lo.z.min(p.z)),
+        hi: v3(b.hi.x.max(q.x), b.hi.y.max(q.y), b.hi.z.max(q.z)),
+    }
+}
+priv fn Box3.area(b: Box3) -> f32 {
+    let d = b.hi.sub(b.lo)
+    if d.x < 0.0 { return 0.0 }
+    d.x * d.y + d.y * d.z + d.z * d.x
+}
+@inline
+priv fn axis_of(p: V3, axis: u64) -> f32 { match axis { 0 => p.x, 1 => p.y, _ => p.z } }
+
+pub fn Bvh.build(verts: [Vert], idx: [u32], solid: Vert -> bool) -> Bvh {
+    let boxes: Vec<Box3> = []
+    let order: Vec<u32> = []
+    for t in 0..idx.len() / 3 {
+        let a = verts[idx[t * 3].to_u64()].p
+        let b = verts[idx[t * 3 + 1].to_u64()].p
+        let c = verts[idx[t * 3 + 2].to_u64()].p
+        let e = Box3.empty().grow(a, a).grow(b, b).grow(c, c)
+        boxes.push(e)
+        let flat = b.sub(a).cross(c.sub(a)).length() < 1e-9
+        if !flat && solid(verts[idx[t * 3].to_u64()]) { order.push(t.to_u32()) }
+    }
+    let out = Bvh { bounds: [], first: [], count: [], tris: [], order: [] }
+    let work: Vec<(u64, u64, u64)> = []
+    out.node()
+    work.push((0, 0, order.len()))
+    while (try work.pop()).ok() is .Some(job) {
+        let (node, from, to) = job
+        let all = Box3.empty()
+        let mid = Box3.empty()
+        for k in from..to {
+            let b = boxes[order[k].to_u64()]
+            all = all.grow(b.lo, b.hi)
+            let c = b.lo.add(b.hi).mul(0.5)
+            mid = mid.grow(c, c)
+        }
+        out.bounds[node * 6] = all.lo.x
+        out.bounds[node * 6 + 1] = all.lo.y
+        out.bounds[node * 6 + 2] = all.lo.z
+        out.bounds[node * 6 + 3] = all.hi.x
+        out.bounds[node * 6 + 4] = all.hi.y
+        out.bounds[node * 6 + 5] = all.hi.z
+        let split = if to - from <= LEAF { from } else { partition(mut order, boxes, from, to, mid) }
+        if split == from || split == to {
+            out.first[node] = from.to_u32()
+            out.count[node] = (to - from).to_u32()
+            continue
+        }
+        let left = out.node()
+        out.node()
+        out.first[node] = left.to_u32()
+        work.push((left, from, split))
+        work.push((left + 1, split, to))
+    }
+    for t in order {
+        let k = t.to_u64() * 3
+        let a = verts[idx[k].to_u64()].p
+        let b = verts[idx[k + 1].to_u64()].p.sub(a)
+        let c = verts[idx[k + 2].to_u64()].p.sub(a)
+        for q in [a, b, c] {
+            out.tris.push(q.x)
+            out.tris.push(q.y)
+            out.tris.push(q.z)
+        }
+    }
+    out.order = order
+    out
+}
+
+priv fn Bvh.node(mut b: Bvh) -> u64 {
+    for _ in 0..6 { b.bounds.push(0.0) }
+    b.first.push(0)
+    b.count.push(0)
+    b.first.len() - 1
+}
+
+/// Splits [from, to) at the cheapest of 16 bins per axis; returns `from` when a leaf is better.
+priv fn partition(mut order: [u32], boxes: [Box3], from: u64, to: u64, mid: Box3) -> u64 {
+    let best: f32 = 1e30
+    let best_axis: u64 = 0
+    let best_bin: u64 = 0
+    for axis in 0..3 {
+        let lo = axis_of(mid.lo, axis)
+        let span = axis_of(mid.hi, axis) - lo
+        if span < 1e-6 { continue }
+        let bins: [Box3; 16] = [Box3.empty(); 16]
+        let counts: [u64; 16] = [0; 16]
+        for k in from..to {
+            let b = boxes[order[k].to_u64()]
+            let i = bin_of(b, axis, lo, span)
+            bins[i] = bins[i].grow(b.lo, b.hi)
+            counts[i] += 1
+        }
+        let right: [f32; 16] = [0.0; 16]
+        let acc = Box3.empty()
+        let n: u64 = 0
+        for back in 0..15 {
+            let i = 15 - back
+            acc = acc.grow(bins[i].lo, bins[i].hi)
+            n += counts[i]
+            right[i] = acc.area() * n.to_f32()
+        }
+        acc = Box3.empty()
+        n = 0
+        for i in 0..15 {
+            acc = acc.grow(bins[i].lo, bins[i].hi)
+            n += counts[i]
+            let cost = acc.area() * n.to_f32() + right[i + 1]
+            if n > 0 && n < to - from && cost < best {
+                best = cost
+                best_axis = axis
+                best_bin = i
+            }
+        }
+    }
+    if best > 1e29 { return from }
+    let lo = axis_of(mid.lo, best_axis)
+    let span = axis_of(mid.hi, best_axis) - lo
+    let at = from
+    for k in from..to {
+        let t = order[k]
+        if bin_of(boxes[t.to_u64()], best_axis, lo, span) <= best_bin {
+            order[k] = order[at]
+            order[at] = t
+            at += 1
+        }
+    }
+    at
+}
+
+@inline
+priv fn bin_of(b: Box3, axis: u64, lo: f32, span: f32) -> u64 {
+    let c = (axis_of(b.lo, axis) + axis_of(b.hi, axis)) * 0.5
+    std.f32.clamp((c - lo) / span * 16.0, 0.0, 15.0).to_u64()
+}
+
+/// Nearest hit closer than `far`. With `any`, stops at the first one.
+pub fn Bvh.cast(b: Bvh, o: V3, d: V3, far: f32, any: bool) -> Option<Hit> {
+    let ix = 1.0 / nonzero(d.x)
+    let iy = 1.0 / nonzero(d.y)
+    let iz = 1.0 / nonzero(d.z)
+    let bounds: [f32] = b.bounds
+    let first: [u32] = b.first
+    let count: [u32] = b.count
+    let tris: [f32] = b.tris
+    let stack: [u32; 64] = [0; 64]
+    let top: u64 = 1
+    let best = Hit { t: far, tri: 0, u: 0.0, v: 0.0, front: true }
+    let found = false
+    while top > 0 {
+        top -= 1
+        let node = stack[top].to_u64()
+        let k = node * 6
+        let e = bounds[k..k + 6]
+        let x0 = (e[0] - o.x) * ix
+        let x1 = (e[3] - o.x) * ix
+        let y0 = (e[1] - o.y) * iy
+        let y1 = (e[4] - o.y) * iy
+        let z0 = (e[2] - o.z) * iz
+        let z1 = (e[5] - o.z) * iz
+        let near = x0.min(x1).max(y0.min(y1)).max(z0.min(z1))
+        let exit = x0.max(x1).min(y0.max(y1)).min(z0.max(z1))
+        if exit < near.max(0.0) || near > best.t { continue }
+        let n = count[node].to_u64()
+        let at = first[node]
+        if n == 0 {
+            if top > 60 { continue }
+            stack[top] = at
+            stack[top + 1] = at + 1
+            top += 2
+            continue
+        }
+        for t in at.to_u64()..at.to_u64() + n {
+            let q = tris[t * 9..t * 9 + 9]
+            let a = v3(q[0], q[1], q[2])
+            let e1 = v3(q[3], q[4], q[5])
+            let e2 = v3(q[6], q[7], q[8])
+            let p = d.cross(e2)
+            let det = e1.dot(p)
+            if std.f32.abs(det) < 1e-12 { continue }
+            let inv = 1.0 / det
+            let s = o.sub(a)
+            let u = s.dot(p) * inv
+            if u < 0.0 || u > 1.0 { continue }
+            let w = s.cross(e1)
+            let v = d.dot(w) * inv
+            if v < 0.0 || u + v > 1.0 { continue }
+            let dist = e2.dot(w) * inv
+            if dist > 1e-4 && dist < best.t {
+                best = Hit { t: dist, tri: t.to_u32(), u, v, front: det > 0.0 }
+                found = true
+                if any { return .Some(best) }
+            }
+        }
+    }
+    if found { .Some(Hit { tri: b.order[best.tri.to_u64()], ..best }) } else { .None }
+}
+
+@inline
+priv fn nonzero(x: f32) -> f32 { if std.f32.abs(x) < 1e-9 { 1e-9 } else { x } }
+
+test "a ray finds the near side of a box" {
+    let m = Mesh.new()
+    m.rbox(v3(0.0, 0.0, 0.0), v3(1.0, 1.0, 1.0), 0.0, 0)
+    let b = Bvh.build(m.verts, m.idx, { _ => true })
+    let hit = b.cast(v3(0.1, 0.2, 5.0), v3(0.0, 0.0, -1.0), 100.0, false)
+    assert hit is .Some(_)
+    if hit is .Some(h) { assert std.f32.abs(h.t - 4.0) < 1e-3 }
+    assert !(b.cast(v3(3.0, 0.0, 5.0), v3(0.0, 0.0, -1.0), 100.0, false) is .Some(_))
+}

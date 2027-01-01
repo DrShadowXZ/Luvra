@@ -18,7 +18,7 @@ if [[ "${1:-}" == --install-runtime ]]; then
   exec "$tmp/AppRun" --init
 fi
 if [[ $# == 0 ]]; then
-  for file in VERSION AppRun *.py *.service index.html lighting cooling; do
+  for file in VERSION AppRun *.py *.service pages/*.html lighting cooling; do
     if ! cmp -s "$file" "$HOME/.local/share/luma/current/$file"; then
       "$PWD/AppRun" --install-runtime
       break

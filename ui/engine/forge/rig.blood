@@ -1,0 +1,213 @@
+/// A glass-sided PC with its keyboard, mouse and headset on a round stage.
+namespace forge
+
+pub fn rig(water: bool) -> Mesh {
+    let m = Mesh.new()
+    let zero = Xf.identity()
+    stage(mut m, 74.0)
+    m.xf = zero.at(-17.0, 0.0, -14.0).turn_y(-24.0)
+    tower(mut m, water)
+    m.xf = zero.at(3.0, 0.0, 38.0).turn_y(-7.0)
+    keyboard(mut m, "keyboard")
+    m.xf = zero.at(40.0, 0.0, 26.0).turn_y(-16.0)
+    pad(mut m, "mousemat", 11.5, 14.0)
+    m.xf = zero.at(39.0, 0.35, 26.0).turn_y(-22.0)
+    mouse(mut m, "mouse")
+    m.xf = zero.at(43.0, 0.0, -12.0).turn_y(-38.0)
+    headset(mut m, "headset")
+    m.xf = zero.at(-55.0, 0.0, 8.0).turn_y(16.0)
+    m.begin("speaker")
+    speaker(mut m, "speaker")
+    m.xf = zero.at(22.0, 0.0, -22.0).turn_y(-12.0)
+    m.begin("speaker2")
+    speaker(mut m, "speaker2")
+    m.xf = zero
+    m.panel(v3(-10.0, 120.0, 10.0), v3(0.0, 10.0, 0.0), 120.0, 70.0)
+    m.panel(v3(105.0, 60.0, 30.0), v3(0.0, 20.0, 0.0), 70.0, 70.0)
+    m.panel(v3(-105.0, 55.0, 20.0), v3(0.0, 20.0, 0.0), 60.0, 80.0)
+    m
+}
+
+/// A polished round floor ringed by the colour wheel.
+priv fn stage(mut m: Mesh, r: f32) {
+    let step = m.step
+    m.mat = FLOOR
+    m.step = 1.5
+    m.lathe([p2(r, 0.0), p2(0.0, 0.0)], 180)
+    m.step = 14.0
+    m.lathe([p2(330.0, -4.0), p2(r + 4.0, -4.0)], 90)
+    m.step = 2.0
+    m.begin("wheel")
+    m.mat = METAL
+    m.lathe([p2(r + 4.0, -4.0), p2(r + 4.0, -0.4), p2(r + 3.6, 0.0), p2(r + 2.6, 0.0)], 180)
+    m.lathe([p2(r + 0.6, 0.0), p2(r, 0.0)], 180)
+    m.strip("wheel", 72, 6)
+    m.mat = LED
+    m.lathe([p2(r + 2.6, -0.1), p2(r + 1.6, 0.12), p2(r + 0.6, -0.1)], 216)
+    m.world()
+    m.step = step
+}
+
+/// A glass-sided case with everything inside, cooled by air or by water.
+pub fn tower(mut m: Mesh, water: bool) {
+    let home = m.xf
+    m.begin("case")
+    m.mat = DARK
+    for x in [-18.0f32, 18.0] {
+        for z in [-9.0f32, 9.0] {
+            m.xf = home.at(x, 0.0, z)
+            m.cylinder(1.7, 0.0, 1.4, 0.2, 14)
+        }
+    }
+    m.xf = home
+    m.mat = SHELL
+    m.rbox(v3(0.0, 2.0, 0.0), v3(23.4, 0.75, 12.4), 0.5, 3)
+    m.rbox(v3(0.0, 52.0, 0.0), v3(23.4, 0.75, 12.4), 0.5, 3)
+    m.rbox(v3(0.0, 27.0, -11.7), v3(22.9, 24.4, 0.35), 0.1, 1)
+    m.rbox(v3(-22.8, 27.0, -0.2), v3(0.35, 24.4, 11.6), 0.1, 1)
+    m.rbox(v3(-22.9, 27.0, 11.7), v3(0.45, 24.4, 0.45), 0.2, 2)
+    m.rbox(v3(22.8, 27.0, -11.4), v3(0.45, 24.4, 0.6), 0.2, 2)
+    // Vent slots on the top panel.
+    m.mat = DARK
+    for i in 0..24 {
+        m.rbox(v3(-17.25 + i.to_f32() * 1.5, 52.76, 0.0), v3(0.36, 0.03, 8.0), 0.0, 0)
+    }
+    m.begin("strip")
+    m.strip("strip", 24, 4)
+    m.mat = LED
+    m.rbox(v3(-0.2, 3.05, 11.35), v3(22.0, 0.22, 0.22), 0.1, 1)
+
+    // The board and what is plugged into it. Its own Y points out at the viewer.
+    let board = home.at(-9.0, 28.0, -10.9).turn_x(90.0)
+    m.xf = board
+    m.begin("board")
+    m.mat = BOARD
+    m.rbox(v3(0.0, 0.1, 0.0), v3(12.2, 0.12, 15.25), 0.0, 0)
+    m.mat = SHELL
+    m.rbox(v3(-10.0, 2.0, -7.2), v3(2.1, 1.9, 7.4), 0.4, 2)
+    m.rbox(v3(-2.2, 1.7, -12.9), v3(5.2, 1.5, 1.6), 0.35, 2)
+    m.rbox(v3(4.0, 0.7, 9.0), v3(6.6, 0.5, 4.6), 0.25, 2)
+    m.mat = METAL
+    for i in 0..6 { m.rbox(v3(-2.2, 3.3, -14.1 + i.to_f32() * 0.48), v3(4.9, 0.14, 0.12), 0.0, 0) }
+    for i in 0..3 { m.rbox(v3(-2.4, 0.45, 2.6 + i.to_f32() * 4.4), v3(5.4, 0.35, 0.4), 0.1, 1) }
+    m.strip("motherboard", 12, 2)
+    let led = m.led
+    m.mat = LED
+    m.led_span = 5.9
+    m.xf = board.at(-10.0, 3.95, -7.2).turn_y(90.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(6.4, 0.1, 0.28), 0.08, 1)
+    m.led = led + 6.0
+    m.xf = board.at(4.0, 1.26, 9.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(5.6, 0.1, 0.25), 0.08, 1)
+    for i in 0..4 {
+        m.xf = board.at(5.6 + i.to_f32() * 1.15, 0.2, -5.6).turn_y(90.0)
+        m.begin("ram$i")
+        memory(mut m, "ram$i")
+    }
+
+    m.xf = board.at(-2.6, 0.2, -5.6)
+    m.begin("cooler")
+    if water { liquid(mut m, home) } else { heatsink(mut m) }
+
+    m.xf = home.at(-6.0, 15.4, 2.6).turn_x(90.0)
+    graphics(mut m, "gpu")
+    m.world()
+    m.xf = home
+    m.begin("cables")
+    m.mat = FABRIC
+    for i in 0..5 {
+        let k = i.to_f32() * 0.55
+        m.tube([v3(4.0 + k, 22.6, 1.0), v3(4.6 + k, 26.5, 0.4), v3(5.6 + k, 26.6, -6.0), v3(6.0 + k, 24.0, -10.6)], 0.24, 8)
+    }
+    for i in 0..6 {
+        let k = i.to_f32() * 0.52
+        m.tube([v3(3.0, 34.4 - k, -10.2), v3(4.6, 34.4 - k, -8.0), v3(6.0, 34.6 - k, -8.6), v3(6.6, 34.8 - k, -11.0)], 0.22, 8)
+    }
+
+    // Every fan is a part of its own, so only the fans of this computer are shown.
+    for i in 0..3 {
+        let k = i.to_f32()
+        m.xf = home.at(15.4, 13.4 + k * 12.3, -9.8).turn_x(90.0)
+        m.begin("fan:side$i")
+        fan(mut m, "side$i")
+        m.xf = home.at(-13.0 + k * 12.3, 4.6, 0.6)
+        m.begin("fan:floor$i")
+        fan(mut m, "floor$i")
+        m.xf = home.at(-13.0 + k * 12.3, 46.4, 0.0).turn_x(180.0)
+        m.begin("fan:roof$i")
+        fan(mut m, "roof$i")
+    }
+    m.xf = home.at(-21.1, 37.0, 0.4).turn_z(-90.0)
+    m.begin("fan:rear")
+    fan(mut m, "rear")
+
+    m.xf = home
+    m.begin("glass")
+    m.mat = GLASS
+    m.step = 60.0
+    m.rbox(v3(0.0, 27.0, 12.2), v3(23.0, 24.2, 0.2), 0.06, 1)
+    m.rbox(v3(23.1, 27.0, 0.6), v3(0.2, 24.2, 11.4), 0.06, 1)
+    m.step = 2.0
+    m.world()
+}
+
+/// A two-tower air cooler: fins on heat pipes with a lit fan on the front.
+pub fn heatsink(mut m: Mesh) {
+    let cpu = m.xf
+    let step = m.step
+    m.mat = METAL
+    m.rbox(v3(0.0, 0.7, 0.0), v3(2.6, 0.6, 2.4), 0.2, 1)
+    for x in [-4.6f32, 1.6] {
+        m.mat = METAL
+        m.step = 3.0
+        for i in 0..24 {
+            m.rbox(v3(x, 4.6 + i.to_f32() * 0.48, 0.0), v3(2.1, 0.05, 6.1), 0.0, 0)
+        }
+        m.step = 2.0
+        for i in 0..4 {
+            let z = -4.2 + i.to_f32() * 2.8
+            m.tube([v3(0.0, 0.8, z * 0.45), v3(x * 0.6, 1.3, z * 0.6), v3(x, 3.0, z), v3(x, 9.0, z), v3(x, 16.1, z)], 0.33, 10)
+        }
+        m.mat = PAINT
+        m.rbox(v3(x, 16.2, 0.0), v3(2.3, 0.3, 6.3), 0.2, 2)
+    }
+    m.xf = cpu.at(5.1, 10.2, 0.0).turn_z(-90.0)
+    fan(mut m, "cooler", 6.0, 32, DARK)
+    // The same LEDs again as light bars on the covers, where the glass shows them.
+    let base = m.strips[m.strips.len() - 1].base.to_f32()
+    m.mat = LED
+    for i in 0..2 {
+        m.led = base + i.to_f32() * 8.0 + 0.01
+        m.led_span = 7.98
+        m.xf = cpu.at(-4.6 + i.to_f32() * 6.2, 16.56, 0.0).turn_y(90.0)
+        m.rbox(v3(0.0, 0.0, 0.0), v3(5.2, 0.08, 0.3), 0.07, 1)
+    }
+    m.xf = cpu
+    m.step = step
+}
+
+/// The block of a water cooler, lying flat with its lit ring up.
+pub fn pump(mut m: Mesh, name: str) {
+    m.mat = METAL
+    m.rbox(v3(0.0, 0.6, 0.0), v3(3.9, 0.5, 3.9), 0.2, 2)
+    m.mat = PAINT
+    m.lathe([p2(3.5, 1.0), p2(3.5, 4.2), p2(3.35, 4.5), p2(3.2, 4.55)], 44)
+    m.mat = SCREEN
+    m.disc(2.72, 4.5, 44)
+    m.strip(name, 16, 2)
+    m.mat = LED
+    m.lathe([p2(3.22, 4.5), p2(3.0, 4.72), p2(2.72, 4.5)], 44)
+}
+
+/// A water cooler: pump block, tubes and a radiator under the roof fans.
+priv fn liquid(mut m: Mesh, home: Xf) {
+    pump(mut m, "cooler")
+    m.xf = home
+    m.mat = RUBBER
+    m.tube([v3(-10.0, 36.5, -6.0), v3(-9.0, 38.0, -1.5), v3(-2.0, 41.5, 2.0), v3(8.0, 44.0, 1.0), v3(15.0, 47.0, -2.0)], 0.62, 12)
+    m.tube([v3(-13.0, 36.5, -6.0), v3(-13.0, 39.0, 0.5), v3(-4.0, 43.2, 5.0), v3(8.0, 45.0, 4.0), v3(15.0, 47.0, 2.5)], 0.62, 12)
+    m.mat = METAL
+    m.rbox(v3(-0.5, 49.2, 0.0), v3(19.8, 1.4, 6.0), 0.2, 1)
+    m.mat = DARK
+    m.rbox(v3(-0.5, 49.0, 0.0), v3(18.0, 1.5, 5.4), 0.0, 0)
+}

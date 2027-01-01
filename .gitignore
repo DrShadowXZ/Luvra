@@ -14,7 +14,9 @@ Luma.AppDir/licenses/
 review/
 *.tar.zst
 
-launcher/
+/launcher/
 build/
 *.tar
 *.tar.gz
+ui/dist/
+Luma.AppDir/pages/

@@ -1,0 +1,75 @@
+/// Small vector and transform helpers.
+namespace forge
+
+@derive(Copy)
+pub struct V3 {
+    x: f32
+    y: f32
+    z: f32
+}
+
+pub fn v3(x: f32, y: f32, z: f32) -> V3 { V3 { x, y, z } }
+@inline
+pub fn V3.add(a: V3, b: V3) -> V3 { V3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+@inline
+pub fn V3.sub(a: V3, b: V3) -> V3 { V3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+@inline
+pub fn V3.mul(a: V3, s: f32) -> V3 { V3 { x: a.x * s, y: a.y * s, z: a.z * s } }
+@inline
+pub fn V3.dot(a: V3, b: V3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+@inline
+pub fn V3.cross(a: V3, b: V3) -> V3 {
+    V3 { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }
+}
+pub fn V3.length(a: V3) -> f32 { std.f32.sqrt(a.dot(a)) }
+pub fn V3.unit(a: V3) -> V3 {
+    let l = a.length()
+    if l < 1e-12 { V3 { x: 0.0, y: 1.0, z: 0.0 } } else { a.mul(1.0 / l) }
+}
+pub fn V3.mix(a: V3, b: V3, t: f32) -> V3 { a.mul(1.0 - t).add(b.mul(t)) }
+
+/// A point in a flat outline or lathe profile.
+@derive(Copy)
+pub struct P2 {
+    x: f32
+    y: f32
+}
+
+pub fn p2(x: f32, y: f32) -> P2 { P2 { x, y } }
+
+/// Three axes and an origin.
+@derive(Copy)
+pub struct Xf {
+    x: V3
+    y: V3
+    z: V3
+    o: V3
+}
+
+pub fn Xf.identity() -> Xf {
+    Xf { x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 1.0), o: v3(0.0, 0.0, 0.0) }
+}
+pub fn Xf.dir(m: Xf, d: V3) -> V3 { m.x.mul(d.x).add(m.y.mul(d.y)).add(m.z.mul(d.z)) }
+pub fn Xf.point(m: Xf, p: V3) -> V3 { m.dir(p).add(m.o) }
+pub fn Xf.then(m: Xf, b: Xf) -> Xf {
+    Xf { x: m.dir(b.x), y: m.dir(b.y), z: m.dir(b.z), o: m.point(b.o) }
+}
+pub fn Xf.at(m: Xf, x: f32, y: f32, z: f32) -> Xf { Xf { o: m.point(v3(x, y, z)), ..m } }
+pub fn Xf.turn_x(m: Xf, degrees: f32) -> Xf {
+    let (s, c) = sincos(degrees)
+    m.then(Xf { y: v3(0.0, c, s), z: v3(0.0, 0.0 - s, c), ..Xf.identity() })
+}
+pub fn Xf.turn_y(m: Xf, degrees: f32) -> Xf {
+    let (s, c) = sincos(degrees)
+    m.then(Xf { x: v3(c, 0.0, 0.0 - s), z: v3(s, 0.0, c), ..Xf.identity() })
+}
+pub fn Xf.turn_z(m: Xf, degrees: f32) -> Xf {
+    let (s, c) = sincos(degrees)
+    m.then(Xf { x: v3(c, s, 0.0), y: v3(0.0 - s, c, 0.0), ..Xf.identity() })
+}
+priv fn sincos(degrees: f32) -> (f32, f32) {
+    let a = degrees * std.f32.PI / 180.0
+    (std.f32.sin(a), std.f32.cos(a))
+}
+/// The same frame with everything drawn `s` times as large.
+pub fn Xf.scaled(m: Xf, s: f32) -> Xf { Xf { x: m.x.mul(s), y: m.y.mul(s), z: m.z.mul(s), o: m.o } }

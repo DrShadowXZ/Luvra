@@ -3,7 +3,7 @@ image=$1
 shift
 case ${1:-} in
  --appimage-offset) echo 65536; exit;;
- --appimage-version) echo 'Luvra setup 1.0.0'; exit;;
+ --appimage-version) echo 'Luvra setup 1.1.0'; exit;;
  --appimage-extract) exec unsquashfs -o 65536 -d squashfs-root "$image";;
  --appimage-extract-and-run) shift;;
 esac

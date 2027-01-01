@@ -1,0 +1,548 @@
+/// Mesh builders. Every shape is tessellated to `step` so baked light has somewhere to live.
+namespace forge
+
+@derive(Copy)
+pub struct Vert {
+    p: V3
+    n: V3
+    u: f32
+    v: f32
+    led: f32
+    mat: u32
+    part: u32
+}
+
+/// A named run of scene LEDs and the light channels they feed.
+pub struct Strip {
+    name: str
+    base: u64
+    count: u64
+    channel: u64
+    channels: u64
+}
+
+pub struct Part {
+    name: str
+    pivot: Xf
+    lo: V3
+    hi: V3
+}
+
+/// A rectangular studio light: invisible to the camera, with a channel of its own.
+@derive(Copy)
+pub struct Area {
+    o: V3
+    u: V3
+    v: V3
+}
+
+/// Identical blades laid out one after another in the vertex list.
+@derive(Copy)
+pub struct Rotor {
+    start: u64
+    stride: u64
+    blades: u64
+}
+
+pub struct Mesh {
+    rotors: Vec<Rotor>
+    verts: Vec<Vert>
+    idx: Vec<u32>
+    strips: Vec<Strip>
+    parts: Vec<Part>
+    areas: Vec<Area>
+    /// The light channel each scene LED feeds.
+    routes: Vec<u32>
+    channels: u64 = 0
+    /// The most light channels one strip may take.
+    cap: u64 = 99
+    /// Where shapes land in the label atlas: left, bottom, width, height.
+    uv: (f32, f32, f32, f32)
+    xf: Xf
+    mat: u32 = 0
+    part: u32 = 0
+    led: f32 = 0.0
+    led_span: f32 = 0.0
+    step: f32 = 2.0
+}
+
+pub fn Mesh.new() -> Mesh {
+    let m = Mesh { rotors: [], verts: [], idx: [], strips: [], parts: [], areas: [], routes: [], uv: (0.0, 0.0, 1.0, 1.0), xf: Xf.identity() }
+    m.begin("world")
+    m
+}
+
+/// Starts a movable part whose rest pose is the current transform.
+pub fn Mesh.begin(mut m: Mesh, name: str) {
+    m.parts.push(Part { name: name.clone(), pivot: m.xf, lo: v3(1e9, 1e9, 1e9), hi: v3(-1e9, -1e9, -1e9) })
+    m.part = (m.parts.len() - 1).to_u32()
+}
+
+pub fn Mesh.world(mut m: Mesh) { m.part = 0 }
+
+/// Reserves `count` scene LEDs that feed `channels` light channels.
+pub fn Mesh.strip(mut m: Mesh, name: str, count: u64, channels: u64) {
+    let base = m.routes.len()
+    let channels = if channels > m.cap { m.cap } else { channels }
+    m.strips.push(Strip { name: name.clone(), base, count, channel: m.channels, channels })
+    // Stay a hair inside the run so its ends never read a neighbour's colour.
+    m.led = base.to_f32() + 0.01
+    m.led_span = count.to_f32() - 0.02
+    for i in 0..count { m.routes.push((m.channels + i * channels / count).to_u32()) }
+    m.channels += channels
+}
+
+priv fn Mesh.put(mut m: Mesh, p: V3, n: V3, u: f32, v: f32, led: f32) -> u32 {
+    let i = m.verts.len().to_u32()
+    m.verts.push(Vert { p: m.xf.point(p), n: m.xf.dir(n).unit(), u: m.uv.0 + u * m.uv.2, v: m.uv.1 + v * m.uv.3, led, mat: m.mat, part: m.part })
+    let k = m.part.to_u64()
+    let w = m.xf.point(p)
+    let a = m.parts[k].lo
+    let b = m.parts[k].hi
+    m.parts[k].lo = v3(a.x.min(w.x), a.y.min(w.y), a.z.min(w.z))
+    m.parts[k].hi = v3(b.x.max(w.x), b.y.max(w.y), b.z.max(w.z))
+    i
+}
+
+priv fn Mesh.tri(mut m: Mesh, a: u32, b: u32, c: u32) {
+    m.idx.push(a)
+    m.idx.push(b)
+    m.idx.push(c)
+}
+
+/// Joins a (nu+1) by (nv+1) block of vertices that starts at `base`.
+priv fn Mesh.stitch(mut m: Mesh, base: u32, nu: u64, nv: u64) {
+    let w = nv.to_u32() + 1
+    for i in 0..nu {
+        for j in 0..nv {
+            let a = base + i.to_u32() * w + j.to_u32()
+            m.tri(a, a + w, a + 1)
+            m.tri(a + 1, a + w, a + w + 1)
+        }
+    }
+}
+
+pub fn pieces(length: f32, step: f32) -> u64 {
+    std.f32.clamp(std.f32.ceil(length / step - 0.01), 1.0, 400.0).to_u64()
+}
+
+/// A flat patch from corner `o` along `u` and `v`.
+pub fn Mesh.quad(mut m: Mesh, o: V3, u: V3, v: V3) {
+    let nu = pieces(u.length(), m.step)
+    let nv = pieces(v.length(), m.step)
+    let n = u.cross(v).unit()
+    let base = m.verts.len().to_u32()
+    for i in 0..nu + 1 {
+        for j in 0..nv + 1 {
+            let s = i.to_f32() / nu.to_f32()
+            let t = j.to_f32() / nv.to_f32()
+            m.put(o.add(u.mul(s)).add(v.mul(t)), n, s, t, m.led + s * m.led_span)
+        }
+    }
+    m.stitch(base, nu, nv)
+}
+
+/// Grid lines across one axis of a rounded box: even angles on the corners, `step` between.
+priv fn lines(h: f32, r: f32, seg: u64, step: f32) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let flat = h - r
+    if seg > 0 {
+        for k in 0..seg {
+            let a = (1.0 - k.to_f32() / seg.to_f32()) * std.f32.PI / 4.0
+            out.push(0.0 - flat - r * std.f32.tan(a))
+        }
+    }
+    let n = pieces(flat * 2.0, step)
+    if flat > 1e-5 {
+        for k in 0..n + 1 { out.push(0.0 - flat + 2.0 * flat * k.to_f32() / n.to_f32()) }
+    } else {
+        out.push(0.0)
+    }
+    if seg > 0 {
+        for k in 1..seg + 1 {
+            let a = k.to_f32() / seg.to_f32() * std.f32.PI / 4.0
+            out.push(flat + r * std.f32.tan(a))
+        }
+    }
+    out
+}
+
+/// Faces of a box, for `skip`.
+pub const FACE_LEFT: u32 = 1
+pub const FACE_RIGHT: u32 = 2
+pub const FACE_DOWN: u32 = 4
+pub const FACE_UP: u32 = 8
+pub const FACE_BACK: u32 = 16
+pub const FACE_FRONT: u32 = 32
+
+/// A box centred on `c` with half sizes `h` and edge radius `r`. `taper` shrinks its top.
+pub fn Mesh.rbox(mut m: Mesh, c: V3, h: V3, r: f32, seg: u64, skip: u32 = 0, taper: f32 = 0.0) {
+    let r = r.min(h.x).min(h.y).min(h.z)
+    let lx = lines(h.x, r, seg, m.step)
+    let ly = lines(h.y, r, seg, m.step)
+    let lz = lines(h.z, r, seg, m.step)
+    let inner = v3(h.x - r, h.y - r, h.z - r)
+    for face in 0..6 {
+        let bit: u32 = 1
+        if (skip & (bit << face.to_u32())) != 0 { continue }
+        let axis = face / 2
+        let side: f32 = if face % 2 == 0 { -1.0 } else { 1.0 }
+        let nu = match axis { 0 => ly.len(), 1 => lz.len(), _ => lx.len() } - 1
+        let nv = match axis { 0 => lz.len(), 1 => lx.len(), _ => ly.len() } - 1
+        let base = m.verts.len().to_u32()
+        for i in 0..nu + 1 {
+            for j in 0..nv + 1 {
+                let q = match axis {
+                    0 => v3(side * h.x, ly[i], lz[j]),
+                    1 => v3(lx[j], side * h.y, lz[i]),
+                    _ => v3(lx[i], ly[j], side * h.z),
+                }
+                let k = v3(
+                    std.f32.clamp(q.x, 0.0 - inner.x, inner.x),
+                    std.f32.clamp(q.y, 0.0 - inner.y, inner.y),
+                    std.f32.clamp(q.z, 0.0 - inner.z, inner.z),
+                )
+                let d = q.sub(k)
+                let flat = match axis {
+                    0 => v3(side, 0.0, 0.0),
+                    1 => v3(0.0, side, 0.0),
+                    _ => v3(0.0, 0.0, side),
+                }
+                let n = if r < 1e-5 { flat } else { d.unit() }
+                let p = k.add(n.mul(r))
+                if r < 1e-5 { p = q }
+                let s = 1.0 - taper * (p.y / h.y * 0.5 + 0.5)
+                let along = p.x / h.x * 0.5 + 0.5
+                let u = match axis { 0 => p.z / h.z * 0.5 + 0.5, _ => along }
+                let v = match axis { 1 => 0.5 - p.z / h.z * 0.5, _ => p.y / h.y * 0.5 + 0.5 }
+                m.put(c.add(v3(p.x * s, p.y, p.z * s)), n, u, v, m.led + along * m.led_span)
+            }
+        }
+        m.stitch(base, nu, nv)
+    }
+}
+
+/// Spins an (r, y) profile around the Y axis. Corners sharper than 40 degrees stay crisp.
+/// LEDs run around the ring.
+pub fn Mesh.lathe(mut m: Mesh, profile: [P2], segs: u64, from: f32 = 0.0, sweep: f32 = 360.0) {
+    let count = profile.len()
+    let normals: Vec<P2> = []
+    for k in 0..count - 1 {
+        let dx = profile[k + 1].x - profile[k].x
+        let dy = profile[k + 1].y - profile[k].y
+        let l = std.f32.hypot(dx, dy).max(1e-6)
+        normals.push(p2(dy / l, (0.0 - dx) / l))
+    }
+    let run: f32 = 0.0
+    let total: f32 = 0.0
+    for k in 0..count - 1 {
+        total += std.f32.hypot(profile[k + 1].x - profile[k].x, profile[k + 1].y - profile[k].y)
+    }
+    for k in 0..count - 1 {
+        let a = profile[k]
+        let b = profile[k + 1]
+        let n = normals[k]
+        let na = if k > 0 && soft(normals[k - 1], n) { blend(normals[k - 1], n) } else { n }
+        let nb = if k + 2 < count && soft(n, normals[k + 1]) { blend(n, normals[k + 1]) } else { n }
+        let len = std.f32.hypot(b.x - a.x, b.y - a.y)
+        let nv = pieces(len, m.step)
+        let base = m.verts.len().to_u32()
+        for i in 0..segs + 1 {
+            let t = i.to_f32() / segs.to_f32()
+            let ang = (from + sweep * t) * std.f32.PI / 180.0
+            let (s, c) = (std.f32.sin(ang), std.f32.cos(ang))
+            for j in 0..nv + 1 {
+                let w = j.to_f32() / nv.to_f32()
+                let r = a.x + (b.x - a.x) * w
+                let y = a.y + (b.y - a.y) * w
+                let nr = na.x + (nb.x - na.x) * w
+                let ny = na.y + (nb.y - na.y) * w
+                m.put(v3(c * r, y, s * r), v3(c * nr, ny, s * nr), t, (run + len * w) / total, m.led + t * m.led_span)
+            }
+        }
+        m.stitch(base, segs, nv)
+        run += len
+    }
+}
+
+priv fn soft(a: P2, b: P2) -> bool { a.x * b.x + a.y * b.y > 0.76 }
+priv fn blend(a: P2, b: P2) -> P2 {
+    let x = a.x + b.x
+    let y = a.y + b.y
+    let l = std.f32.hypot(x, y).max(1e-6)
+    p2(x / l, y / l)
+}
+
+/// A round bar with softened ends, standing on Y.
+pub fn Mesh.cylinder(mut m: Mesh, r: f32, y0: f32, y1: f32, bevel: f32, segs: u64) {
+    let b = bevel.min(r)
+    m.lathe([
+        p2(0.0, y0), p2(r - b, y0), p2(r - b * 0.3, y0 + b * 0.3), p2(r, y0 + b),
+        p2(r, y1 - b), p2(r - b * 0.3, y1 - b * 0.3), p2(r - b, y1), p2(0.0, y1),
+    ], segs)
+}
+
+/// A doughnut lying flat.
+pub fn Mesh.torus(mut m: Mesh, big: f32, small: f32, segs: u64, sides: u64) {
+    let base = m.verts.len().to_u32()
+    for i in 0..segs + 1 {
+        let t = i.to_f32() / segs.to_f32()
+        let a = t * std.f32.TAU
+        for j in 0..sides + 1 {
+            let w = j.to_f32() / sides.to_f32()
+            let b = w * std.f32.TAU
+            let n = v3(std.f32.cos(a) * std.f32.cos(b), std.f32.sin(b), std.f32.sin(a) * std.f32.cos(b))
+            m.put(v3(std.f32.cos(a) * big, 0.0, std.f32.sin(a) * big).add(n.mul(small)), n, t, w, m.led + t * m.led_span)
+        }
+    }
+    m.stitch(base, segs, sides)
+}
+
+pub fn Mesh.ball(mut m: Mesh, c: V3, r: f32, segs: u64) {
+    let rows = segs / 2
+    let base = m.verts.len().to_u32()
+    for i in 0..segs + 1 {
+        let a = i.to_f32() / segs.to_f32() * std.f32.TAU
+        for j in 0..rows + 1 {
+            let b = (j.to_f32() / rows.to_f32() - 0.5) * std.f32.PI
+            let n = v3(std.f32.cos(a) * std.f32.cos(b), std.f32.sin(b), std.f32.sin(a) * std.f32.cos(b))
+            m.put(c.add(n.mul(r)), n, i.to_f32() / segs.to_f32(), j.to_f32() / rows.to_f32(), m.led)
+        }
+    }
+    m.stitch(base, segs, rows)
+}
+
+/// A smooth tube through `points`. LEDs run along it.
+pub fn Mesh.tube(mut m: Mesh, points: [V3], r: f32, sides: u64) {
+    let path: Vec<V3> = []
+    let last = points.len() - 1
+    for k in 0..last {
+        let a = points[if k == 0 { 0 } else { k - 1 }]
+        let b = points[k]
+        let c = points[k + 1]
+        let d = points[if k + 2 > last { last } else { k + 2 }]
+        let n = pieces(c.sub(b).length(), m.step.max(r))
+        for i in 0..n {
+            let t = i.to_f32() / n.to_f32()
+            path.push(spline(a, b, c, d, t))
+        }
+    }
+    path.push(points[last])
+    let count = path.len()
+    let side = v3(0.0, 1.0, 0.0)
+    let base = m.verts.len().to_u32()
+    for i in 0..count {
+        let ahead = path[if i + 1 < count { i + 1 } else { i }]
+        let behind = path[if i > 0 { i - 1 } else { 0 }]
+        let t = ahead.sub(behind).unit()
+        if i == 0 && std.f32.abs(t.y) > 0.9 { side = v3(1.0, 0.0, 0.0) }
+        side = side.sub(t.mul(side.dot(t))).unit()
+        let up = t.cross(side)
+        for j in 0..sides + 1 {
+            let a = j.to_f32() / sides.to_f32() * std.f32.TAU
+            let n = side.mul(std.f32.cos(a)).add(up.mul(std.f32.sin(a)))
+            let along = i.to_f32() / (count - 1).to_f32()
+            m.put(path[i].add(n.mul(r)), n, along, j.to_f32() / sides.to_f32(), m.led + along * m.led_span)
+        }
+    }
+    m.stitch(base, count - 1, sides)
+}
+
+priv fn spline(a: V3, b: V3, c: V3, d: V3, t: f32) -> V3 {
+    let t2 = t * t
+    let t3 = t2 * t
+    a.mul(0.0 - 0.5 * t3 + t2 - 0.5 * t)
+        .add(b.mul(1.5 * t3 - 2.5 * t2 + 1.0))
+        .add(c.mul(0.0 - 1.5 * t3 + 2.0 * t2 + 0.5 * t))
+        .add(d.mul(0.5 * t3 - 0.5 * t2))
+}
+
+/// The outline of a rounded rectangle, counter-clockwise from +X.
+pub fn rounded(hx: f32, hy: f32, r: f32, seg: u64) -> Vec<P2> {
+    let out: Vec<P2> = []
+    for k in 0..4 {
+        let sx: f32 = if k == 0 || k == 3 { 1.0 } else { -1.0 }
+        let sy: f32 = if k < 2 { 1.0 } else { -1.0 }
+        for i in 0..seg + 1 {
+            let a = (k.to_f32() + i.to_f32() / seg.to_f32()) * std.f32.HALF_PI
+            out.push(p2(sx * (hx - r) + r * std.f32.cos(a), sy * (hy - r) + r * std.f32.sin(a)))
+        }
+    }
+    out
+}
+
+/// A slab with a star-shaped outline on XZ, from y0 to y1, with a bevelled top.
+pub fn Mesh.slab(mut m: Mesh, outline: [P2], y0: f32, y1: f32, bevel: f32) {
+    let n = outline.len()
+    // Lay extra points on long edges so the sides and top can hold light.
+    let ring: Vec<P2> = []
+    for i in 0..n {
+        let a = outline[i]
+        let b = outline[(i + 1) % n]
+        let k = pieces(std.f32.hypot(b.x - a.x, b.y - a.y), m.step)
+        for j in 0..k {
+            let t = j.to_f32() / k.to_f32()
+            ring.push(p2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))
+        }
+    }
+    let count = ring.len()
+    let far: f32 = 0.0
+    let side: Vec<P2> = []
+    for i in 0..count {
+        let a = ring[(i + count - 1) % count]
+        let b = ring[(i + 1) % count]
+        let l = std.f32.hypot(b.x - a.x, b.y - a.y).max(1e-6)
+        side.push(p2((b.y - a.y) / l, (a.x - b.x) / l))
+        far = far.max(std.f32.hypot(ring[i].x, ring[i].y))
+    }
+    let low = y0.min(y1)
+    let nv = pieces(y1 - y0 - bevel, m.step)
+    let base = m.verts.len().to_u32()
+    for i in 0..count + 1 {
+        let p = ring[i % count]
+        let s = side[i % count]
+        let t = i.to_f32() / count.to_f32()
+        for j in 0..nv + 1 {
+            let w = j.to_f32() / nv.to_f32()
+            m.put(v3(p.x, low + (y1 - bevel - low) * w, p.y), v3(s.x, 0.0, s.y), t, w, m.led + t * m.led_span)
+        }
+    }
+    m.stitch(base, count, nv)
+    if bevel > 0.0 {
+        let base = m.verts.len().to_u32()
+        for i in 0..count + 1 {
+            let p = ring[i % count]
+            let s = side[i % count]
+            let t = i.to_f32() / count.to_f32()
+            for j in 0..4 {
+                let a = j.to_f32() / 3.0 * std.f32.HALF_PI
+                let (sa, ca) = (std.f32.sin(a), std.f32.cos(a))
+                let d = bevel * (1.0 - ca)
+                m.put(v3(p.x - s.x * d, y1 - bevel + bevel * sa, p.y - s.y * d), v3(s.x * ca, sa, s.y * ca), t, 1.0, m.led + t * m.led_span)
+            }
+        }
+        m.stitch(base, count, 3)
+    }
+    let rows = pieces(far, m.step * 1.4)
+    let base = m.verts.len().to_u32()
+    for i in 0..count + 1 {
+        let p = ring[i % count]
+        let s = side[i % count]
+        for j in 0..rows + 1 {
+            let w = 1.0 - j.to_f32() / rows.to_f32()
+            let q = v3((p.x - s.x * bevel) * w, y1, (p.y - s.y * bevel) * w)
+            m.put(q, v3(0.0, 1.0, 0.0), q.x / far * 0.5 + 0.5, 0.5 - q.z / far * 0.5, m.led)
+        }
+    }
+    m.stitch(base, count, rows)
+}
+
+/// A square plate on XZ at height `y` with a round hole. `up` is +1 or -1.
+pub fn Mesh.holed(mut m: Mesh, half: f32, corner: f32, hole: f32, y: f32, up: f32, segs: u64) {
+    let rows = pieces(half * 1.2 - hole, m.step) + 1
+    let base = m.verts.len().to_u32()
+    for i in 0..segs + 1 {
+        let a = i.to_f32() / segs.to_f32() * std.f32.TAU
+        let (s, c) = (std.f32.sin(a), std.f32.cos(a))
+        let far = square_edge(half, corner, c, s)
+        for j in 0..rows + 1 {
+            let w = j.to_f32() / rows.to_f32()
+            let r = hole + (far - hole) * w
+            m.put(v3(c * r, y, s * r), v3(0.0, up, 0.0), i.to_f32() / segs.to_f32(), w, m.led + i.to_f32() / segs.to_f32() * m.led_span)
+        }
+    }
+    m.stitch(base, segs, rows)
+}
+
+/// Distance from the middle of a rounded square to its edge along (c, s).
+pub fn square_edge(half: f32, corner: f32, c: f32, s: f32) -> f32 {
+    let x = std.f32.abs(c)
+    let y = std.f32.abs(s)
+    let flat = half / x.max(y)
+    let k = half - corner
+    if x.min(y) * flat <= k { return flat }
+    // Meet the corner circle.
+    let b = k * (x + y)
+    let q = b * b - (2.0 * k * k - corner * corner)
+    b + std.f32.sqrt(q.max(0.0))
+}
+
+/// The outer side of a rounded square between two heights.
+pub fn Mesh.wall(mut m: Mesh, half: f32, corner: f32, y0: f32, y1: f32, segs: u64) {
+    let rows = pieces(y1 - y0, m.step)
+    let base = m.verts.len().to_u32()
+    for i in 0..segs + 1 {
+        let a = i.to_f32() / segs.to_f32() * std.f32.TAU
+        let (s, c) = (std.f32.sin(a), std.f32.cos(a))
+        let r = square_edge(half, corner, c, s)
+        let n = if std.f32.abs(c) > std.f32.abs(s) { v3(std.f32.signum(c), 0.0, 0.0) } else { v3(0.0, 0.0, std.f32.signum(s)) }
+        for j in 0..rows + 1 {
+            let w = j.to_f32() / rows.to_f32()
+            m.put(v3(c * r, y0 + (y1 - y0) * w, s * r), n, i.to_f32() / segs.to_f32(), w, m.led)
+        }
+    }
+    m.stitch(base, segs, rows)
+}
+
+/// A surface from a function of (row, column) that returns position and normal.
+pub fn Mesh.sheet(mut m: Mesh, nu: u64, nv: u64, at: (f32, f32) -> (V3, V3) from {}) {
+    let base = m.verts.len().to_u32()
+    for i in 0..nu + 1 {
+        for j in 0..nv + 1 {
+            let s = i.to_f32() / nu.to_f32()
+            let t = j.to_f32() / nv.to_f32()
+            let (p, n) = at(s, t)
+            m.put(p, n, s, t, m.led + s * m.led_span)
+        }
+    }
+    m.stitch(base, nu, nv)
+}
+
+/// Points shapes at one cell of a label atlas grid.
+pub fn Mesh.cell(mut m: Mesh, i: u64, columns: u64, rows: u64, left: f32, bottom: f32, width: f32, height: f32) {
+    let w = width / columns.to_f32()
+    let h = height / rows.to_f32()
+    m.uv = (left + (i % columns).to_f32() * w, bottom + height - ((i / columns).to_f32() + 1.0) * h, w, h)
+}
+/// A studio light: a flat panel around `at` that faces `toward`.
+pub fn Mesh.panel(mut m: Mesh, at: V3, toward: V3, wide: f32, high: f32) {
+    let n = toward.sub(at).unit()
+    let side = if std.f32.abs(n.y) > 0.95 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0).cross(n).unit() }
+    let up = n.cross(side)
+    m.areas.push(Area { o: at.sub(side.mul(wide * 0.5)).sub(up.mul(high * 0.5)), u: side.mul(wide), v: up.mul(high) })
+}
+pub fn Mesh.whole(mut m: Mesh) { m.uv = (0.0, 0.0, 1.0, 1.0) }
+
+/// A smooth surface from a function of (row, column). Normals follow the shape.
+pub fn Mesh.skin(mut m: Mesh, nu: u64, nv: u64, at: (f32, f32) -> V3 from {}, flip: bool = false) {
+    let base = m.verts.len().to_u32()
+    let e: f32 = 0.002
+    for i in 0..nu + 1 {
+        for j in 0..nv + 1 {
+            let s = i.to_f32() / nu.to_f32()
+            let t = j.to_f32() / nv.to_f32()
+            // Step back from the poles, where a row shrinks to a point.
+            let q = std.f32.clamp(t, 0.01, 0.99)
+            let ds = at(s + e, q).sub(at(s - e, q))
+            let dt = at(s, q + e).sub(at(s, q - e))
+            let n = if flip { dt.cross(ds) } else { ds.cross(dt) }
+            m.put(at(s, t), n.unit(), s, t, m.led + s * m.led_span)
+        }
+    }
+    m.stitch(base, nu, nv)
+}
+
+/// A flat round face at height `y` whose picture is upright when seen from +Y with -Z up.
+pub fn Mesh.disc(mut m: Mesh, r: f32, y: f32, segs: u64) {
+    let rows = pieces(r, m.step)
+    let base = m.verts.len().to_u32()
+    for i in 0..segs + 1 {
+        let a = i.to_f32() / segs.to_f32() * std.f32.TAU
+        for j in 0..rows + 1 {
+            let w = j.to_f32() / rows.to_f32()
+            let (x, z) = (std.f32.cos(a) * w, std.f32.sin(a) * w)
+            m.put(v3(x * r, y, z * r), v3(0.0, 1.0, 0.0), x * 0.5 + 0.5, 0.5 - z * 0.5, m.led)
+        }
+    }
+    m.stitch(base, segs, rows)
+}

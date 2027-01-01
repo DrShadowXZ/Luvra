@@ -1,0 +1,46 @@
+:root { --font: Outfit, system-ui, sans-serif; --radius: 10px; --pad: 18px }
+.room { font-size: 14.5px }
+
+/* Pages, as labels on tape over the picture */
+.room nav { position: fixed; z-index: 4; top: 8px; left: 50%; translate: -50%; display: flex; gap: 2px; padding: 3px; border-radius: 20px; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px) }
+.room nav button { border: 0; min-height: 34px; padding: 0 13px; border-radius: 17px; background: none; color: var(--ink); white-space: nowrap } .room nav button:hover { background: color-mix(in srgb, var(--card) 70%, transparent) }
+.room nav button[aria-pressed=true] { background: var(--ink); color: var(--bg); font-weight: 700 }
+
+body.room::before { content: ''; position: fixed; z-index: 2; inset: 0 0 auto; height: 74px; background: linear-gradient(var(--bg), transparent); opacity: .75; pointer-events: none }
+
+/* The monitor */
+.room .screen { background: var(--bg); overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; opacity: 0; transition: opacity .35s; pointer-events: none; font-size: 13.5px } .room .screen.near { opacity: 1; pointer-events: auto }
+.room .columns { display: grid; min-height: 0 } .room .column { display: grid; gap: 14px; align-content: start; padding: 16px 18px; min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.room .screen.page-light .columns { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.08fr) minmax(0, .9fr) } .room .screen.page-light .column { padding: 14px 10px 14px 16px } .room .screen.page-light .column:last-child { padding-right: 16px }
+.room .screen.mixed.page-light .columns { grid-template-columns: 1fr 190px } .room .screen.mixed.page-light .column:nth-child(2) { display: none } .room .screen.mixed .chips { grid-template-columns: repeat(4, 1fr) }
+.room .screen.page-cooling .columns { grid-template-columns: 1.6fr 1fr } .room .screen.page-cooling:has(.ready[hidden]) .columns { grid-template-columns: 1fr } .room .screen.page-cooling .column:last-child { padding-left: 0 } .room .screen .column:has(> .ready[hidden]:only-child) { display: none }
+.room .screen .column + .column { border-left: 0 }
+.room footer { padding: 9px 16px; background: var(--card) } .room footer:has(> .apply:empty), .room footer:has(> .apply[hidden]) { display: none }
+.room .screen .system { display: block; columns: 2; column-gap: 34px } .room .screen .system section { break-inside: avoid; margin-bottom: 24px }
+.room .screen .about { max-width: 620px }
+
+.room .which { justify-content: flex-start; text-align: left; border: 0; background: var(--card); padding: 7px 10px 8px 12px; width: 100%; gap: 8px } .room .which span { display: grid; min-width: 0; flex: 1 } .room .which b { font-size: 15.5px } .room .which b, .room .which small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .room .which em { font-style: normal; font-size: 12px; color: var(--warn) } .room .which .icon { transition: rotate .2s; flex: none } .room .which[aria-expanded=true] .icon { rotate: 90deg }
+.room .target canvas { width: 28px } .room .target { grid-template-columns: 28px 1fr auto; padding: 0 8px; min-height: 34px }
+.room .chips { grid-template-columns: 1fr 1fr; gap: 8px 7px } .room .effect { background: none; padding: 0; gap: 3px; border: 0; border-radius: 7px; font-size: 13px; min-height: 0 } .room .effect canvas { height: 26px; border-radius: 7px } .room .effect[aria-pressed=true] { background: none; color: var(--accent); font-weight: 700 } .room .effect[aria-pressed=true] canvas { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent) } .room .effect.new { border: 1px dashed var(--line); padding: 4px 8px; justify-content: center; flex-direction: row }
+.room .pad { height: 112px } .room .painting:empty { display: none } .room .painting { display: grid; gap: 8px; justify-items: start }
+.room .ready { display: grid; gap: 12px } .room .readings { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px 14px } .room .reading b { font-size: 21px } .room .reading .spark { height: 16px }
+.room .presets { grid-template-columns: 1fr; gap: 5px } .room .preset { padding: 5px 11px 6px; border-color: transparent; background: var(--fill) } .room .preset small { font-size: 12px } .room .preset[aria-pressed=true] { border-color: var(--accent) }
+.room .screen .list { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
+
+/* Beside the picture, or below it in a small window */
+.room .dock { position: fixed; z-index: 3; display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg) 90%, transparent) }
+.room .dock.page-themes { top: 0; right: 0; bottom: 0; width: 372px; padding-top: 52px }
+.room .dock .columns { flex: 1; overflow: auto; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent } .room .dock .column { overflow: visible }
+.room .dock.page-records { left: 50%; translate: -50% 0; bottom: 22px; width: min(640px, calc(100vw - 32px)); border-radius: 16px; flex-direction: row; align-items: center; background: var(--card); box-shadow: 0 14px 40px #0006 } .room .dock.page-records .column { padding: 12px 0 12px 20px } .room .dock.page-records footer { background: none; flex: 1 } .room .now { display: grid; line-height: 1.3 } .room .now b { font-size: 17px }
+@media (max-width: 1000px) {
+  .room nav { left: 8px; right: 112px; translate: none; overflow-x: auto; scrollbar-width: none; top: 7px } .room nav button { flex: none }
+  .room .dock.page-light, .room .dock.page-cooling, .room .dock.page-profiles, .room .dock.page-themes, .room .dock.page-system, .room .dock.page-about { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 52%; padding-top: 0; background: var(--bg) }
+  .room .dock.page-light .column:nth-child(2) { order: -1 } .room .dock .chips { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) }
+  .room .dock.page-records { flex-direction: column; align-items: stretch } .room .dock.page-records .column { padding: 12px 18px 0 }
+}
+
+/* Names in the room */
+.room .name { pointer-events: none; translate: -50% -100%; padding: 4px 11px 5px; border-radius: 14px; background: var(--ink); color: var(--bg); display: flex; gap: 8px; align-items: baseline; white-space: nowrap } .room .name small { color: inherit; opacity: .7 } .room .name small:empty { display: none }
+.room .value { pointer-events: none; translate: -50% -130%; padding: 2px 9px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 80%, transparent); font-weight: 700; font-variant-numeric: tabular-nums; white-space: pre }
+.room .message { top: 54px }
+.room .readout { translate: -50% -100%; padding: 4px 11px 5px; border-radius: 14px; background: var(--ink); color: var(--bg); display: flex; gap: 8px; white-space: nowrap }

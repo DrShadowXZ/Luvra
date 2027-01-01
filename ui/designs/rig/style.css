@@ -1,0 +1,24 @@
+:root { --font: Inter, system-ui, sans-serif; --side: 372px; --bar: 60px }
+.rig .panel { position: fixed; z-index: 3; right: 0; top: 0; bottom: 0; width: var(--side); display: flex; flex-direction: column; background: var(--card); border-left: 1px solid var(--line) }
+.rig .panel header { display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px 20px; min-height: 66px }
+.rig .panel header h2 { flex: 1; font-size: 22px; letter-spacing: -.01em } .rig .panel header h2:empty { display: none }
+.rig .which { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; border: 0; padding: 4px 8px; margin-left: -8px; gap: 10px }
+.rig .which span { min-width: 0; display: grid } .rig .which b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .rig .which em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--warn); white-space: nowrap } .rig .which .icon { color: var(--soft); transition: transform .15s } .rig .which[aria-expanded=true] .icon { transform: rotate(90deg) }
+.rig .picker { padding: 0 12px 12px; max-height: 62%; border-bottom: 1px solid var(--line) }
+.rig .body { flex: 1; padding: 6px 20px 20px; display: grid; gap: 20px; align-content: start }
+.rig .panel footer { padding: 12px 20px; border-top: 1px solid var(--line) } .rig .apply .main { min-height: 38px; padding: 0 20px }
+.rig .painting:empty { display: none } .rig .painting { display: grid; gap: 6px; justify-items: start }
+.rig nav { background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 88%, transparent) 40%); position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: var(--bar); padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 2px }
+.rig.open nav { right: var(--side) }
+.rig nav button { border-color: transparent; min-height: 40px; padding: 0 14px; color: var(--soft) } .rig nav button:hover { color: var(--ink) }
+.rig nav button[aria-pressed=true] { background: var(--card); color: var(--ink); border-color: var(--line) }
+.rig .scenes-open { left: 62px; right: auto; top: 15px }
+.rig .view { position: fixed; z-index: 2; left: 14px; top: 14px } .rig .view button { color: var(--soft); width: 40px; min-height: 40px; padding: 0 }
+.rig .name { pointer-events: none; font-size: 13px; line-height: 28px; padding: 0 11px 0 9px; border-radius: 6px; background: var(--card); translate: -50% -100%; white-space: nowrap; display: flex; align-items: center; gap: 8px } .rig .name i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff30 }
+.rig .value { pointer-events: none; translate: -50% -100%; text-align: center; line-height: 1.1; text-shadow: 0 0 12px var(--bg), 0 0 4px var(--bg) } .rig .value b { display: block; font-size: 30px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums } .rig .value span { font-size: 13px; font-variant-numeric: tabular-nums }
+.rig .readout { padding: 6px 11px; margin: 0; translate: -50% -100%; border-radius: 6px; background: var(--card); border: 1px solid var(--line); display: flex; gap: 10px; white-space: nowrap; box-shadow: 0 6px 18px #0006 } .rig .readout b { font-variant-numeric: tabular-nums }
+@media (max-width: 1000px) { .rig nav span { display: none } .rig nav button { padding: 0 11px } .rig nav button[aria-pressed=true] span { display: inline } }
+@media (max-width: 760px) {
+  .rig .panel { left: 0; width: auto; top: 46%; bottom: var(--bar); border-left: 0; border-top: 1px solid var(--line) }
+  .rig.open nav { right: 0 } .rig nav { background: var(--card); border-top: 1px solid var(--line) } .rig .panel header { min-height: 54px; padding: 8px 8px 4px 16px } .rig .body { padding: 6px 16px 16px } .rig .panel footer { padding: 8px 16px }
+}

@@ -2,12 +2,12 @@
 import sys,json,time,signal,os,subprocess
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from engine import clock_phase,animated,Stream,groups,paint,direct_memory,memory_effects
+from engine import last_state,clock_phase,animated,Stream,groups,paint,direct_memory,memory_effects
 base=Path.home()/'.config/luma'
 profiles=base/'OpenRGB/profiles'
 def run():
-    path=next((profiles/n for n in ('Eagle Last.json','Luma Last.json') if (profiles/n).exists()),None)
-    if not path:return
+    path=last_state(profiles)
+    if not path.exists():return
     p=json.loads(path.read_text())
     actions=p.get('luma_motion',[])
     memory=direct_memory(p)

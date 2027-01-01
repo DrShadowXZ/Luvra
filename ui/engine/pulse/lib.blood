@@ -1,0 +1,183 @@
+/// The LED effects of Luma.AppDir/engine.py, compiled to WebAssembly so the
+/// 3D view shows the same light the hardware gets. tests/test_pulse.mjs
+/// compares the two.
+namespace pulse
+
+const TAU: f64 = 6.283185307179586
+
+priv fn wrap(x: f64) -> f64 {
+    x - std.f64.floor(x)
+}
+
+priv fn cosine(x: f64) -> f64 {
+    0.5 - 0.5 * std.f64.cos(x * TAU)
+}
+
+priv fn mix(a: (f64, f64, f64), b: (f64, f64, f64), w: f64) -> (f64, f64, f64) {
+    (a.0 + (b.0 - a.0) * w, a.1 + (b.1 - a.1) * w, a.2 + (b.2 - a.2) * w)
+}
+
+priv fn hsv(h: f64, s: f64) -> (f64, f64, f64) {
+    let six = wrap(h) * 6.0
+    let part = std.f64.floor(six)
+    let f = six - part
+    let p = 255.0 * (1.0 - s)
+    let q = 255.0 * (1.0 - s * f)
+    let t = 255.0 * (1.0 - s * (1.0 - f))
+    if part < 1.0 { (255.0, t, p) }
+    else if part < 2.0 { (q, 255.0, p) }
+    else if part < 3.0 { (p, 255.0, t) }
+    else if part < 4.0 { (p, q, 255.0) }
+    else if part < 5.0 { (t, p, 255.0) }
+    else { (255.0, p, q) }
+}
+
+priv fn colour(from: [f64], at: u64) -> (f64, f64, f64) {
+    (from[at], from[at + 1], from[at + 2])
+}
+
+/// Python rounds halves to the even number.
+priv fn even(x: f64) -> f64 {
+    let low = std.f64.floor(x)
+    let rest = x - low
+    if rest > 0.5 { low + 1.0 }
+    else if rest < 0.5 { low }
+    else if wrap(low / 2.0) == 0.0 { low }
+    else { low + 1.0 }
+}
+
+/// One LED of a key frame animation.
+priv fn frame(pixels: [f64], rows: u64, n: u64, i: u64, t: f64, change: u32) -> (f64, f64, f64) {
+    if rows <= 1 { return colour(pixels, i * 3) }
+    let pos = wrap(t) * rows.to_f64()
+    let k = std.f64.to_u64(pos) % rows
+    let w = pos - std.f64.floor(pos)
+    let share = if change == 2 { 0.0 } else if change == 1 { w } else { cosine(w / 2.0) }
+    mix(colour(pixels, (k * n + i) * 3), colour(pixels, ((k + 1) % rows * n + i) * 3), share)
+}
+
+/// Fills `out` with one 0..255 colour per LED.
+///
+/// `nums`: phase, LED count, brightness, direction, random, colour (3),
+/// second colour (3), width, floor, accent (3), frames, transition.
+@export("pulse")
+pub fn pulse(kind: u32, nums: [f64], pixels: [f64], mut out: [f32]) -> u32 {
+    let phase = nums[0]
+    let n = std.f64.to_u64(nums[1])
+    let size = nums[1]
+    let bright = nums[2] / 100.0
+    let back = nums[3] == 1.0
+    let x = wrap(phase)
+    let color = colour(nums, 5)
+    let picked = if nums[4] == 1.0 { hsv(std.f64.floor(phase) * 0.382, 1.0) } else { color }
+    for i in 0..n {
+        let k = i.to_f64()
+        let plain = k / size
+        let pos = if back { (size - 1.0 - k) / size } else { plain }
+        let made: ((f64, f64, f64), f64) = if kind >= 32 {
+            motion(kind, nums, pixels, i, n)
+        } else {
+            match kind {
+                1 => {
+                    let whole = std.f64.floor(phase)
+                    let a = chance(whole)
+                    let step = wrap(chance(whole + 1.0) - a + 0.5) - 0.5
+                    (hsv(a + step * cosine(x / 2.0), 1.0), 1.0)
+                }
+                2 => (hsv(0.52 + 0.075 * std.f64.sin(phase * TAU), 1.0), 1.0)
+                3 => (hsv(0.99 + 0.075 * std.f64.sin(phase * TAU), 1.0), 1.0)
+                4 => (color, 0.14 + 0.86 * std.f64.pow(0.5 + 0.5 * std.f64.sin(phase * TAU + k * 2.4), 5.0))
+                5 => (color, 0.06 + 0.94 * std.f64.exp(-6.0 * wrap(phase - pos)))
+                6 => (color, 0.08 + 0.92 * std.f64.max(0.0, std.f64.max(1.0 - std.f64.abs(x - 0.2) * 10.0, 0.72 - std.f64.abs(x - 0.41) * 8.0)))
+                7 => (color, 0.7 + 0.18 * std.f64.sin(phase * 41.0) + 0.12 * std.f64.sin(phase * 73.0))
+                8 => (hsv(0.5 + 0.16 * std.f64.sin(phase * TAU), 0.84), 1.0)
+                9 => {
+                    let drop = std.f64.max(0.0, 1.0 - wrap(x - pos) * 3.5)
+                    (picked, drop * drop)
+                }
+                10 => {
+                    let moved = std.f64.floor(phase * 9.0) * (if back { -1.0 } else { 1.0 })
+                    let lit = std.f64.round(wrap((k - moved) / 3.0) * 3.0)
+                    (picked, if lit == 0.0 || lit == 3.0 { 1.0 } else { 0.08 })
+                }
+                11 => (picked, std.f64.max(0.0, 1.0 - std.f64.abs(pos - std.f64.abs(2.0 * x - 1.0)) * 4.0))
+                12 => (picked, if pos <= x { 1.0 } else { 0.0 })
+                13 => (picked, 0.5 + 0.5 * std.f64.cos((x - pos) * TAU))
+                14 => (mix(picked, colour(nums, 8), cosine(phase)), 1.0)
+                15 => (picked, 0.52 + 0.48 * std.f64.cos(phase * TAU))
+                16 => (hsv(if back { -phase } else { phase }, 1.0), 1.0)
+                17 => (color, 0.52 + 0.48 * std.f64.cos(phase * TAU))
+                18 => (hsv(phase, 1.0), 1.0)
+                19 => (hsv(phase + plain * (if back { -1.0 } else { 1.0 }), 1.0), 1.0)
+                _ => (color, 1.0)
+            }
+        }
+        let (c, level) = made
+        let gain = level * bright
+        out[i * 3] = (c.0 * gain).to_f32()
+        out[i * 3 + 1] = (c.1 * gain).to_f32()
+        out[i * 3 + 2] = (c.2 * gain).to_f32()
+    }
+    n.to_u32()
+}
+
+priv fn chance(n: f64) -> f64 {
+    wrap(std.f64.sin(n * 12.9898 + 1.5) * 43758.5453)
+}
+
+/// One LED of a hand-made effect: its colour and level.
+priv fn motion(kind: u32, nums: [f64], pixels: [f64], i: u64, n: u64) -> ((f64, f64, f64), f64) {
+    let t = nums[0]
+    let k = i.to_f64()
+    let size = n.to_f64()
+    let rows = std.f64.to_u64(nums[16])
+    let change = std.f64.to_u64(nums[17]).to_u32()
+    if kind == 43 { return (mix(frame(pixels, rows, n, i, t, change), colour(nums, 13), cosine(t)), 1.0) }
+    if kind >= 39 {
+        let along = k / std.f64.max(1.0, size - 1.0)
+        let folded = if kind <= 40 { std.f64.abs(2.0 * along - 1.0) } else { along }
+        let pos = if kind == 39 || kind == 42 { 1.0 - folded } else { folded }
+        let width = nums[11] / 100.0
+        let floor = nums[12] / 100.0
+        let head = wrap(t) * (1.0 + width) - width / 2.0
+        let near = std.f64.max(0.0, 1.0 - std.f64.abs(head - pos) / width)
+        return (frame(pixels, rows, n, i, t, change), floor + (1.0 - floor) * near)
+    }
+    let shift = if kind == 33 || kind == 34 { std.f64.floor(t * size) }
+        else if kind == 36 { even((size - 1.0) * cosine(t)) }
+        else { 0.0 }
+    let from = std.f64.round(wrap((k + (if kind == 34 { shift } else { -shift })) / size) * size)
+    let at = std.f64.to_u64(from) % n
+    let lag = if kind == 37 { k / size } else if kind == 38 { k * 0.382 } else { 0.0 }
+    let level = if kind == 35 || kind == 37 || kind == 38 {
+        let wave = 0.5 + 0.5 * std.f64.cos((t - lag) * TAU)
+        0.13 + 0.87 * (if kind == 38 { std.f64.pow(wave, 6.0) } else { wave })
+    } else { 1.0 }
+    (frame(pixels, rows, n, at, t, change), level)
+}
+
+/// Lays `n` LED colours over the lamps of a 3D part as linear light. `loop`
+/// joins the ends, for rings.
+@export("spread")
+pub fn spread(source: [f32], n: u32, round: u32, mut out: [f32]) -> u32 {
+    let count = out.len() / 3
+    let last = n.to_u64()
+    let many = last.to_f32()
+    let wide = count.to_f32()
+    for i in 0..count {
+        let place = (i.to_f32() + 0.5) / wide * many
+        // Fewer lamps than LEDs: take the nearest. More: blend neighbours.
+        let soft = many < wide
+        let low = std.f32.floor(place - 0.5)
+        let w = place - 0.5 - low
+        let a = if low >= 0.0 { low.to_u64() } else if round == 1 { last - 1 } else { 0 }
+        let next = if low >= 0.0 { a + 1 } else { 0 }
+        let b = if next < last { next } else if round == 1 { 0 } else { last - 1 }
+        let near = std.f32.floor(place).to_u64()
+        for c in 0..3 {
+            let v = if soft { source[a * 3 + c] * (1.0 - w) + source[b * 3 + c] * w } else { source[near * 3 + c] }
+            out[i * 3 + c] = std.f32.pow(std.f32.max(v, 0.0) / 255.0, 2.2)
+        }
+    }
+    count.to_u32()
+}

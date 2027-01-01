@@ -11,13 +11,14 @@ from PySide6.QtWebChannel import QWebChannel
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import thermal
 from recall import editor
-from engine import memory_effects,direct_memory,saved,paint,layout,groups,resolve,Stream
+from engine import last_state,memory_effects,direct_memory,saved,paint,layout,groups,resolve,Stream
 import shutil,platform
 stream=Stream()
 prefs=Path.home()/'.config/luma'
 profiles=prefs/'OpenRGB/profiles'
-last=profiles/('Eagle Last.json' if (profiles/'Eagle Last.json').exists() else 'Luma Last.json')
+last=last_state(profiles)
 board=Path('/sys/class/dmi/id/board_name')
+version=Path('VERSION').read_text().strip()
 orders_file=prefs/'orders.json'
 cfg=prefs/'fan-control'
 settings=cfg/'settings.toml'
@@ -29,6 +30,7 @@ def in_use(program):
             if read(f)==program and f.stat().st_uid==os.getuid():return True
         except OSError:pass
     return False
+pages=Path('pages')
 presets=['Default','Quiet','Balanced','Gaming','Max','Luma']
 test='--self-test' in sys.argv
 
@@ -195,7 +197,7 @@ def startup():
 
 def diagnostic(devices):
     info=platform.freedesktop_os_release().get('PRETTY_NAME','Linux') if Path('/etc/os-release').exists() else 'Linux'
-    lines=['Help diagnose Luvra 1.0.0 on '+info+' with kernel '+platform.release()+'.',
+    lines=['Help diagnose Luvra '+version+' on '+info+' with kernel '+platform.release()+'.',
            'Board '+(read(board) or 'unknown'), 'Linux sensors '+', '.join(sorted({read(x) for x in Path('/sys/class/hwmon').glob('*/name')}))]
     for pattern in ('i2c-*','hidraw*'):
         nodes=list(Path('/dev').glob(pattern))
@@ -288,6 +290,19 @@ def issues():
     if stream.error:result['all']=message(stream.error)
     return result
 
+def design():
+    name=read(prefs/'design')
+    return name if name in {p.stem for p in pages.glob('*.html')} else 'rig'
+
+def looks(p):
+    "Up to five colors of a saved profile, for its picture"
+    found=[]
+    for key,a in editor(p,groups(p['controllers']),{}).items():
+        if not key.isdecimal() or not a.get('effect'):continue
+        pixels=a['pattern']['pixels'] if a.get('pattern') else [a.get('color'),a.get('second')]
+        found+=[c for c in pixels[::-(-len(pixels)//3) or 1] if c and c!='#000000' and c not in found]
+    return list(dict.fromkeys(found))[:5]
+
 def state():
     graphs={'Default':[],**{n:thermal.graphs(n) for n in thermal.base}}
     for name in presets:
@@ -303,7 +318,7 @@ def state():
         patterns=[]
         library_error=str(e)
     s=dict(nativeFrame=not (prefs/'custom-frame').exists(),patterns=patterns,libraryError=library_error,issues=issues(),topology=topology(),test=test,fanLogin=fan_login.exists(),graphs=graphs,mapped=mapped(),orders=orders(),selected=current.get('current_config','Default'),running=active(),
-           theme=read(prefs/'theme') or 'Aurora',scenes=sorted(x.stem for x in profiles.glob('*.json') if not x.stem.startswith('Luma-') and x!=last and not x.is_symlink()))
+           version=version,design=design(),cooler=read(prefs/'cooler') or 'auto',looks={},theme=read(prefs/'theme') or 'Aurora',scenes=sorted(x.stem for x in profiles.glob('*.json') if not x.stem.startswith('Luma-') and x!=last and not x.is_symlink()))
     try:
         s['devices']=profile()['controllers']
         s['targets']=groups(s['devices'])
@@ -311,7 +326,9 @@ def state():
         def compatible(name):
             try:
                 q=json.loads((profiles/(name+'.json')).read_text())
-                return layout(q)==layout(profile())
+                if layout(q)!=layout(profile()):return False
+                s['looks'][name]=looks(q)
+                return True
             except (ValueError,KeyError,TypeError,OSError):return False
         s['scenes']=[n for n in s['scenes'] if compatible(n)]
     except Exception as e:
@@ -324,6 +341,7 @@ def state():
 pool=ThreadPoolExecutor(1)
 class Bridge(QObject):
     reply=Signal(str)
+    turn=Signal(str)
     preview=False
     busy=False
     @Slot(str)
@@ -419,6 +437,14 @@ class Bridge(QObject):
                 if not a['native']:path.touch()
                 else:path.unlink(missing_ok=True)
             if op=='theme':atomic(prefs/'theme',a['name'])
+            if op=='cooler':
+                if a['name'] not in ('auto','air','water'):raise ValueError('Unknown cooler')
+                atomic(prefs/'cooler',a['name'])
+            if op=='design':
+                if self.preview:raise ValueError('Apply or restore the preview first.')
+                if not re.fullmatch('[a-z]+',a['name']) or not (pages/(a['name']+'.html')).is_file():raise ValueError('Unknown scene')
+                atomic(prefs/'design',a['name'])
+                self.turn.emit('scene')
             if op=='fan':switch(a['name'],a.get('curves'))
             if op in ['preview','apply','restore','scene']:
                 p=profile()
@@ -537,26 +563,44 @@ if __name__=='__main__':
     view.page().setWebChannel(channel)
     view.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls,False)
     view.setAcceptDrops(False)
-    view.load(QUrl.fromLocalFile(str(Path('index.html').resolve())))
+    def show(part=''):
+        url=QUrl.fromLocalFile(str((pages/(design()+'.html')).resolve()))
+        url.setFragment(part)
+        view.load(url)
+    bridge.turn.connect(show)
+    if not test:show()
     def pause_preview():
         if not bridge.busy and (prefs/'sleeping').exists() and stream.proc:
             stream.close()
             bridge.preview=False
-            view.page().runJavaScript("preview=false;clearTimeout(timer);timer=null")
+            view.page().runJavaScript('window.luvra?.app.sleep()')
     pause=QTimer(view)
     pause.timeout.connect(pause_preview)
     if not test:pause.start(150)
     frame.show()
+    failed=[]
     if test:
-        def snap(i=0):
-            if os.getenv('LUMA_SHOTS'):frame.grab().save(str(Path(os.environ['LUMA_SHOTS'])/('luma'+str(i)+'.png')))
-            if i==6:app.quit()
-            else:
-                view.page().runJavaScript('go('+str(i+1)+')'+(';pickFan("Quiet")' if i==1 else ''))
-                if i==0 and os.getenv('LUMA_DEMO'):
-                    view.page().runJavaScript("""selected='z3_1';go(1);$('preview').checked=false;editPixels();quarters();$('effectName').value='Northern lights';alerts['1']='Example · RAM 2 did not respond. Check access to the memory bus.';alerts.scan=alerts['1'];warnings()""")
-                QTimer.singleShot(600,lambda:snap(i+1))
-        QTimer.singleShot(3400,snap)
+        # Opens every page of every design. LUMA_SHOTS names a folder for pictures.
+        shots=os.getenv('LUMA_SHOTS')
+        steps=iter([(d,p) for d in sorted(x.stem for x in pages.glob('*.html')) for p in ('light','cooling','profiles','themes','system','about')])
+        def walk(before=''):
+            step=next(steps,None)
+            if not step:return app.quit()
+            if step[0]!=before:view.load(QUrl.fromLocalFile(str((pages/(step[0]+'.html')).resolve())))
+            QTimer.singleShot(200,lambda:ready(step))
+        def ready(step,tries=0):
+            def answer(state):
+                if state in ('waiting','',None) and tries<150:return QTimer.singleShot(200,lambda:ready(step,tries+1))
+                if state=='no 3D':print(step[0]+' runs without 3D')
+                elif state!='3D':failed.append(step[0]+' did not start')
+                view.page().runJavaScript("window.luvra?.go?.('"+step[1]+"')")
+                QTimer.singleShot(1500 if shots else 300,lambda:done(step))
+            view.page().runJavaScript("document.documentElement?.dataset.design!=='"+step[0]+"'||!window.luvra?.lights||document.querySelector('.loading')?'waiting':luvra.go?'3D':'no 3D'",answer)
+        def done(step):
+            if shots:frame.grab().save(str(Path(shots)/('-'.join(step)+'.png')))
+            walk(step[0])
+        walk()
     app.exec()
     pool.shutdown()
     stream.close()
+    if failed:sys.exit('\n'.join(sorted(set(failed))))
