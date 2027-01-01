@@ -3,7 +3,7 @@ import sys
 import unittest
 import itertools
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'Luma.AppDir'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'Luma.AppDir'))
 from engine import groups,pack,paint,Stream,layout
 
 def controller(name,kind):

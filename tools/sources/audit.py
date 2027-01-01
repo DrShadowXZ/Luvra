@@ -4,7 +4,7 @@ import sys, json, hashlib, subprocess, tarfile, tomllib, collections
 root=Path(sys.argv[1]).resolve()/'runtime'
 out=Path(sys.argv[2]).resolve()
 out.mkdir(exist_ok=True,parents=True)
-manifests=Path(__file__).resolve().parent/'Luma.AppDir/third-party'
+manifests=Path(__file__).resolve().parents[2]/'Luma.AppDir/third-party'
 rows=[]
 def modules(items):
     for item in items:

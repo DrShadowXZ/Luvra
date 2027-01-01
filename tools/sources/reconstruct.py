@@ -1,7 +1,10 @@
-exec(open('chromium.py').read().split('with concurrent.futures')[0])
+"""Repair mismatched Chromium trees and repack them as chromium-complete.tar.gz."""
+import os,json,tarfile
+from pathlib import Path
+from chromium import root,rev,fetch,entries,oid,tree_id
 ids=json.load(open('trees.json'))
 import runpy
-verify=runpy.run_path('verify-tree.py')['verify']
+verify=runpy.run_path(str(Path(__file__).with_name('verify-tree.py')))['verify']
 def fix(e,f):
  path=e['path']
  if e['type']=='tree':

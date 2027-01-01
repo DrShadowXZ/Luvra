@@ -2,7 +2,7 @@
 import sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-sys.path.insert(0,str(Path(__file__).resolve().parent/'Luma.AppDir'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'Luma.AppDir'))
 import thermal as t
 from onboard import boot_color
 

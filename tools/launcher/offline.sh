@@ -3,7 +3,7 @@ image=$1
 shift
 case ${1:-} in
  --appimage-offset) echo 1048576; exit;;
- --appimage-version) echo 'Luvra offline 1.0.0'; exit;;
+ --appimage-version) echo 'Luvra offline 1.1.0'; exit;;
  --appimage-extract-and-run) shift;;
 esac
 tmp=$(mktemp -d)

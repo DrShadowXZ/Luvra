@@ -11,7 +11,7 @@ for src in "$root"/runtime/{org.openrgb.OpenRGB,org.openrgb.OpenRGB.Plugin.Effec
   id=${src#"$root/runtime/"}; id=${id%%/*}
   tar -C "$src" --zstd -cf "$stage/$id.tar.zst" .
 done
-for f in "$(dirname "$0")"/Luma.AppDir/third-party/*/manifest.json; do
+for f in "$(dirname "$0")"/../../Luma.AppDir/third-party/*/manifest.json; do
   cp "$f" "$stage/$(basename "$(dirname "$f")").manifest.json"
 done
 (cd "$stage"; sha256sum *.tar.zst *.json > SHA256SUMS)

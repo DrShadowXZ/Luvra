@@ -1,5 +1,5 @@
 import subprocess,runpy,json,pathlib
-verify=runpy.run_path('verify-tree.py')['verify']
+verify=runpy.run_path(str(pathlib.Path(__file__).with_name('verify-tree.py')))['verify']
 for name,url in [('aom','aomedia.googlesource.com/aom'),('libwebp','chromium.googlesource.com/webm/libwebp')]:
  p=next(pathlib.Path('libraries').glob(name+'-*.tar.gz'))
  rev=p.name.split('-')[1][:40]

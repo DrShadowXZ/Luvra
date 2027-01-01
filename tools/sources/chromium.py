@@ -42,9 +42,10 @@ def walk(path):
  for e in entries(path):
   if e['path'] in ('chromium','chromium/third_party','chromium/third_party/blink','chromium/third_party/blink/renderer'):yield from walk(e['path'])
   else:yield e
-with concurrent.futures.ThreadPoolExecutor(2) as pool:
- tasks=list(walk(''))
- (root/'index.json').write_text(json.dumps(tasks,indent=2))
- results=list(pool.map(download,sorted(tasks,key=lambda x:x['type']!='tree')))
- print(sum(results),'of',len(results),'verified')
- if not all(results):raise SystemExit(1)
+if __name__=='__main__':
+ with concurrent.futures.ThreadPoolExecutor(2) as pool:
+  tasks=list(walk(''))
+  (root/'index.json').write_text(json.dumps(tasks,indent=2))
+  results=list(pool.map(download,sorted(tasks,key=lambda x:x['type']!='tree')))
+  print(sum(results),'of',len(results),'verified')
+  if not all(results):raise SystemExit(1)
