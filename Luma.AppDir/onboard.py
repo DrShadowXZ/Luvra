@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,struct,sys,time
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from engine import Stream,pack,rgb
+from engine import last_state,Stream,pack,rgb
 
 def request(stream,idx,cmd,data=b''):
     stream.send(idx,cmd,data)
@@ -83,5 +83,5 @@ if __name__=='__main__':
     import subprocess
     if subprocess.run(['pgrep','-x','openrgb'],stdout=subprocess.DEVNULL).returncode==0:sys.exit('Close RGB editor')
     profiles=Path.home()/'.config/luma/OpenRGB/profiles'
-    save(json.loads((profiles/'Eagle Last.json').read_text()),profiles,str(Path.cwd()/'AppRun'),sys.argv[1:]==['--save'])
+    save(json.loads(last_state(profiles).read_text()),profiles,str(Path.cwd()/'AppRun'),sys.argv[1:]==['--save'])
     print('Static accepted',sys.argv[1:])

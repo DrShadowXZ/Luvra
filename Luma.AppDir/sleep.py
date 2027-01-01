@@ -3,12 +3,15 @@ import shutil,json,sys,os,subprocess as sp,time,tempfile
 from pathlib import Path
 from PySide6.QtCore import QCoreApplication,QObject,Slot,QTimer,QLockFile
 from PySide6.QtDBus import QDBusConnection,QDBusInterface,QDBusMessage
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from engine import last_state
 base=Path.home()/'.config/luma'
 profiles=base/'OpenRGB/profiles'
 appdir=Path.home()/'.local/share/luma/current'
 flag=base/'sleeping'
 def last():
-    return next((p for p in (profiles/'Eagle Last.json',profiles/'Luma Last.json') if p.exists()),None)
+    path=last_state(profiles)
+    return path if path.exists() else None
 def dark(p):
     items=[]
     for d in p['controllers']:

@@ -1,0 +1,38 @@
+/// `forge SCENE OUT`: builds a scene, bakes its light and writes the file the page loads.
+namespace forge
+
+@derive(cli.Command)
+pub struct Job {
+    @cli.Command(positional: true, help: "rig, console, halo or room; rig-water and room-water have a water cooler")
+    scene: str,
+    @cli.Command(positional: true, help: "Where to write it")
+    out: str,
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc } {
+    try {
+        let job = cli.parse<Job>(std.os.args())?
+        let m = match job.scene {
+            "rig" => rig(false),
+            "rig-water" => rig(true),
+            "console" => console(),
+            "halo" => halo(),
+            "room" => room(false),
+            "room-water" => room(true),
+            _ => {
+                std.sys.Stdio.write_out("unknown scene ${job.scene}\n")?
+                return 2
+            },
+        }
+        let started = std.perf.now_ns()
+        let baked = provide { std.tasks.PoolTasks } { bake(m) }
+        let bytes = encode(m, baked)
+        std.sys.Fs.write_atomic(job.out, bytes)?
+        let ms = (std.perf.now_ns() - started) / 1000000
+        std.sys.Stdio.write_out("${job.scene}: ${m.verts.len()} vertices, ${m.idx.len() / 3} triangles, ${m.routes.len()} leds, ${baked.channels} channels, ${bytes.len() / 1024} KB, $ms ms\n")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        u => cli.report(u),
+    }
+}

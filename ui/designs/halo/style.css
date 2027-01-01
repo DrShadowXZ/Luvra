@@ -1,0 +1,70 @@
+:root { --font: Roboto, system-ui, sans-serif; --head: Michroma, Roboto, sans-serif; --radius: 16px; --col: 264px; --low: 220px; --line: #ffffff2b; --fill: #ffffff12 }
+.halo { font-size: 14.5px; font-weight: 500 }
+.halo h2, .halo h3 { font-weight: 400; letter-spacing: .01em } .halo h2 { font-size: 19px } .halo h3 { font-size: 13px } .halo h4 { font-size: 13px }
+.halo button.main { font-weight: 500 }
+
+/* Pages */
+.halo nav { position: fixed; z-index: 4; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: center; gap: 4px }
+.halo nav button { border: 0; background: none; color: var(--soft); padding: 0 13px; position: relative } .halo nav button:hover { color: var(--ink) }
+.halo nav button[aria-pressed=true] { color: var(--ink) } .halo nav button[aria-pressed=true]::after { content: ''; position: absolute; left: 13px; right: 13px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--accent) }
+
+/* The middle of the ring */
+.halo .readout { display: none }
+.halo .core { pointer-events: none; translate: -50% -50%; width: max-content; max-width: calc(var(--r) * 1.7); display: grid; justify-items: center; text-align: center; z-index: 2 }
+.halo .core::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(var(--r) * 1.75); height: calc(var(--r) * 1.75); translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, var(--bg) 42%, color-mix(in srgb, var(--bg) 62%, transparent) 62%, transparent) }
+.halo .bare::before { width: var(--r); height: var(--r) }
+.halo .core > small { font-size: 13.5px; font-weight: 500 }
+.halo .core strong { font: 400 21px/1.25 var(--head); margin-top: 2px; text-wrap: balance }
+.halo .core .value { font: 300 64px/1.05 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 6px } .halo .core .value small { font-size: 17px; letter-spacing: 0 }
+.halo .core > span { color: var(--soft); font-variant-numeric: tabular-nums }
+.halo .modes { pointer-events: auto; display: flex; margin-top: 4px } .halo .modes button { border: 0; background: none; padding: 0 9px; color: var(--soft) } .halo .modes button:hover { color: var(--ink) } .halo .modes button[aria-pressed=true] { color: var(--accent) }
+.halo .tight strong { font-size: 13px } .halo .tight .value { font-size: 36px; margin-top: 0 } .halo .tight.bare > span { display: none } .halo .tight .modes button { padding: 0 6px; font-size: 13px; min-height: 28px }
+
+/* Names below the devices */
+.halo .label { border: 0; background: none; min-height: 28px; padding: 0 6px; translate: -50% 0; color: var(--soft); font-size: 13px; white-space: nowrap; will-change: transform; transition: color .15s; text-shadow: 0 0 5px var(--bg), 0 0 5px var(--bg) } .light .halo .label { color: var(--ink) } .halo .label:active { transform: none } .halo .label:hover { color: var(--ink) } .halo .label:disabled { opacity: 1 }
+.halo .label[aria-pressed=true], .light .halo .label[aria-pressed=true] { color: var(--accent) }
+
+/* Columns */
+.halo .left, .halo .right { position: fixed; z-index: 3; top: 62px; width: var(--col); max-height: calc(100vh - 62px - var(--low)) }
+.halo .left { left: 0; padding: 4px 14px 14px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start }
+.halo .right { right: 0; display: flex; flex-direction: column }
+.halo .body { flex: 1; min-height: 0; padding: 4px 22px 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start }
+.halo .right footer { padding: 8px 22px 0 14px } .halo h2:empty { display: none }
+.halo.open::before, .halo.open::after { content: ''; position: fixed; z-index: 1; top: 0; bottom: calc(var(--low) - 50px); width: calc(var(--col) * 1.35); pointer-events: none; mask: linear-gradient(#000 70%, transparent) }
+.halo.open::before { left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 88%, transparent) 30%, transparent) }
+.halo.open::after { right: 0; background: linear-gradient(270deg, color-mix(in srgb, var(--bg) 88%, transparent) 30%, transparent) }
+.halo .single .right { width: 420px; max-height: none; bottom: 0; padding-top: 6px } .halo .single h2 { padding: 0 24px 14px } .halo .single .body { padding: 4px 24px 24px }
+.halo.open:has(.single)::before { display: none } .halo.open:has(.single)::after { width: 560px; bottom: 0; mask: none }
+
+.halo .which { border: 0; background: none; padding: 0; justify-content: flex-start; width: 100%; min-width: 0; min-height: 34px } .halo .which b { font: 400 16px/1.3 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .halo .which em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--warn); white-space: nowrap } .halo .which .icon { width: 16px; transition: rotate .15s } .halo .which[aria-expanded=true] .icon { rotate: 90deg }
+.halo .target { grid-template-columns: 1fr auto; border: 0; padding: 0 2px 4px; gap: 0 10px; min-height: 40px; border-radius: 0; background: none; color: var(--soft) } .halo .target canvas { grid-area: 2 / 1 / 3 / 3; width: 100%; height: 3px; border-radius: 2px } .halo .target[aria-pressed=true], .halo .target:hover { color: var(--ink) } .halo .target.zone { margin-left: 16px } .halo .waiting { padding: 8px 2px }
+
+/* Effects are words over a thread of their own light. */
+.halo .chips { grid-template-columns: 1fr; gap: 0 }
+.halo .effect { flex-direction: column-reverse; background: none; border: 0; border-radius: 0; padding: 7px 2px 4px; gap: 5px; font-size: 15px; color: var(--soft); min-height: 36px } .halo .effect span { padding: 0 } .halo .effect canvas { height: 3px; border-radius: 2px; opacity: .75; transition: height .2s, opacity .2s }
+.halo .effect:hover { color: var(--ink) } .halo .effect[aria-pressed=true] { color: var(--ink) } .halo .effect[aria-pressed=true] canvas { height: 8px; opacity: 1 } .halo .effect.new { flex-direction: row; justify-content: flex-start; border: 0; gap: 8px }
+.halo .effect:active { transform: none }
+.halo .effects h4:not(:first-child) { margin-top: 10px }
+
+.halo .pad { height: 128px } .halo .hex { width: 88px; border-color: transparent; background: var(--fill) } .halo .swatches { gap: 0 } .halo .swatches button { width: 24px } .halo .color .row { gap: 6px }
+.halo .painting:empty { display: none } .halo .painting { display: grid; gap: 10px; justify-items: start }
+.halo .segments { border-radius: 16px } .halo .segments button { padding: 0 9px }
+.halo .apply { flex-wrap: wrap; row-gap: 4px } .halo .apply .switch { flex: 1 0 100% } .halo .apply .gap { display: none } .halo .apply .main { flex: 1; min-height: 38px } .halo .apply .quiet { padding: 0 12px 0 6px } .halo .apply .hint { flex: 1 0 100% }
+
+/* Cooling */
+.halo .ready { display: grid; gap: 14px }
+.halo .presets { grid-template-columns: 1fr; gap: 0 } .halo .preset { border: 0; background: none; padding: 7px 2px; color: var(--soft) } .halo .preset b { font-weight: 500; font-size: 15px } .halo .preset:hover, .halo .preset[aria-pressed=true] { color: var(--ink) } .halo .preset[aria-pressed=true] b { color: var(--accent) } .halo .preset em { right: 2px; top: 7px }
+.halo .readings { grid-template-columns: 1fr 1fr; gap: 16px 18px } .halo .reading b { font: 300 32px/1.1 var(--font) }
+.scale { width: 720px; height: 720px; pointer-events: none } .polar { display: block; pointer-events: none; overflow: visible } .polar .veil { fill: var(--bg); opacity: .58 } .polar .grid { fill: none; stroke: var(--line); stroke-width: .12 } .polar .area { fill: var(--accent); opacity: .16 } .polar .line { fill: none; stroke: var(--accent); stroke-width: .45; stroke-linejoin: round } .polar .other { fill: none; stroke: var(--soft); stroke-width: .22; stroke-dasharray: .6 .9 } .polar .now { stroke: var(--ink); stroke-width: .22 } .polar text { fill: var(--ink); font: 500 1.75px var(--font); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: .5px; stroke-linejoin: round }
+.polar .point { pointer-events: auto; fill: var(--ink); stroke: var(--accent); stroke-width: .55; cursor: grab; touch-action: none } .polar .point:hover, .polar .point:focus-visible { outline: 0; stroke-width: 1.1 }
+
+.halo .message { top: auto; bottom: 12px }
+@media (max-width: 1040px) { :root { --col: 236px } .halo nav button { padding: 0 9px } }
+@media (max-width: 820px) {
+  .halo .message { top: 52px; bottom: auto }
+  .halo nav { right: 112px; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 8px; height: 48px } .halo nav button { flex: none }
+  .halo .columns { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 46%; overflow: auto; background: color-mix(in srgb, var(--bg) 94%, transparent); display: flex; flex-direction: column } .halo.open::before, .halo.open::after { display: none }
+  .halo .left, .halo .right, .halo .single .right { position: static; width: auto; max-height: none; flex: none } .halo .columns .left { overflow: visible; padding: 14px 18px 4px } .halo .body, .halo .single .body { order: 1; flex: none; overflow: visible; padding: 14px 18px } .halo .right { display: contents } .halo .right footer { order: 3; position: sticky; bottom: 0; background: var(--bg); padding: 8px 18px } .halo .single h2 { padding: 12px 18px 0 }
+  .halo .apply .switch { flex: 1 } .halo .apply .main { flex: none; padding: 0 20px } .halo .chips { grid-template-columns: 1fr 1fr; gap: 0 18px } .halo .presets { grid-template-columns: 1fr 1fr; gap: 0 18px }
+  .halo .label { font-size: 11.5px; padding: 0 2px } .halo:has(.label + .label + .label + .label + .label + .label + .label) .label:not([aria-pressed=true]) { visibility: hidden }
+}

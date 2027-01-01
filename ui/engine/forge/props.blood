@@ -1,0 +1,281 @@
+/// Computer parts and desk gear. Sizes are in centimetres and each sits at the current transform.
+namespace forge
+
+/// A 12 cm fan lying flat, light ring up. The spinning half is the part `spin:NAME`.
+pub fn fan(mut m: Mesh, name: str, half: f32 = 6.0, detail: u64 = 32, frame: u32 = SHELL) {
+    let home = m.xf
+    let owner = m.part
+    let k = half / 6.0
+    let step = m.step
+    m.step = 1.6 * k
+    m.mat = frame
+    m.holed(half, 0.9 * k, half * 0.955, 1.25 * k, 1.0, detail)
+    m.holed(half, 0.9 * k, half * 0.93, -1.25 * k, -1.0, detail)
+    m.wall(half, 0.9 * k, -1.25 * k, 1.25 * k, detail)
+    m.lathe([p2(half * 0.955, 1.25 * k), p2(half * 0.93, 0.7 * k), p2(half * 0.93, -1.25 * k)], detail)
+    m.mat = DARK
+    m.cylinder(1.7 * k, -1.2 * k, -0.7 * k, 0.1 * k, 16)
+    for i in 0..4 {
+        m.xf = home.turn_y(45.0 + i.to_f32() * 90.0)
+        m.rbox(v3(3.7 * k, -1.0 * k, 0.0), v3(2.2 * k, 0.15 * k, 0.2 * k), 0.0, 0)
+    }
+    m.xf = home
+    m.strip(name, 16, 2)
+    m.mat = LED
+    let glow = home.at(0.0, 1.12 * k, 0.0)
+    m.xf = glow
+    m.torus(half * 0.905, 0.3 * k, detail + 16, 8)
+    m.xf = home
+    m.begin("spin:$name")
+    m.mat = frame
+    m.lathe([
+        p2(1.95 * k, -0.6 * k), p2(1.95 * k, 0.75 * k), p2(1.85 * k, 0.95 * k), p2(1.6 * k, 1.03 * k), p2(0.0, 1.03 * k),
+    ], 20)
+    m.mat = BLADE
+    let start = m.verts.len()
+    for b in 0..9 {
+        m.xf = home.turn_y(b.to_f32() * 40.0)
+        m.skin(5, 4, { s, t =>
+            let r = (1.9 + 3.35 * s) * k
+            let a = 0.62 * s * s + (t - 0.5) * (0.62 - 0.06 * s)
+            let y = (0.5 - t) * (1.5 - 0.35 * s) * k + 0.08 * k
+            v3(std.f32.cos(a) * r, y, std.f32.sin(a) * r)
+        })
+    }
+    m.rotors.push(Rotor { start, stride: (m.verts.len() - start) / 9, blades: 9 })
+    m.xf = home
+    m.part = owner
+    m.step = step
+}
+
+/// A memory stick standing on Y, running along X.
+pub fn memory(mut m: Mesh, name: str) {
+    m.mat = SHELL
+    m.rbox(v3(0.0, 1.7, 0.0), v3(6.6, 1.7, 0.36), 0.12, 1)
+    m.mat = METAL
+    m.rbox(v3(0.0, 1.3, 0.0), v3(5.2, 0.7, 0.42), 0.06, 1)
+    m.strip(name, 10, 1)
+    m.mat = LED
+    m.rbox(v3(0.0, 3.75, 0.0), v3(6.5, 0.42, 0.34), 0.16, 2)
+}
+
+/// A graphics card: length on X, fans facing +Y, top edge toward -Z.
+pub fn graphics(mut m: Mesh, name: str) {
+    let home = m.xf
+    m.begin("gpu")
+    m.mat = METAL
+    m.rbox(v3(0.0, -2.0, 0.0), v3(15.2, 0.12, 6.2), 0.05, 1)
+    m.mat = DARK
+    m.rbox(v3(0.0, -0.9, 0.0), v3(14.6, 1.0, 5.6), 0.0, 0)
+    m.mat = SHELL
+    m.rbox(v3(0.0, 0.7, 6.0), v3(15.3, 1.2, 0.45), 0.25, 2)
+    m.rbox(v3(0.0, 0.7, -6.0), v3(15.3, 1.2, 0.45), 0.25, 2)
+    m.rbox(v3(-14.95, 0.7, 0.0), v3(0.5, 1.2, 6.2), 0.25, 2)
+    m.rbox(v3(14.95, 0.7, 0.0), v3(0.5, 1.2, 6.2), 0.25, 2)
+    for i in 0..3 {
+        let x = (i.to_f32() - 1.0) * 9.75
+        m.xf = home.at(x, 1.35, 0.0)
+        m.mat = SHELL
+        m.holed(4.9, 0.3, 4.35, 0.45, 1.0, 36)
+        m.lathe([p2(4.35, 0.45), p2(4.3, -1.2)], 36)
+        m.xf = home.at(x, 1.0, 0.0)
+        let part = m.part
+        m.begin("spin:gpu$i")
+        m.mat = DARK
+        m.lathe([p2(1.5, -0.4), p2(1.5, 0.5), p2(1.3, 0.66), p2(0.0, 0.66)], 18)
+        m.mat = BLADE
+        let start = m.verts.len()
+        let hub = m.xf
+        for b in 0..11 {
+            m.xf = hub.turn_y(b.to_f32() * 360.0 / 11.0)
+            m.skin(4, 3, { s, t =>
+                let r = 1.45 + 2.75 * s
+                let a = 0.5 * s * s + (t - 0.5) * 0.5
+                v3(std.f32.cos(a) * r, (0.5 - t) * 0.95, std.f32.sin(a) * r)
+            })
+        }
+        m.rotors.push(Rotor { start, stride: (m.verts.len() - start) / 11, blades: 11 })
+        m.part = part
+    }
+    m.xf = home
+    m.strip(name, 22, 2)
+    m.mat = LED
+    m.rbox(v3(0.0, 0.7, -6.42), v3(13.5, 0.42, 0.14), 0.1, 1)
+    m.rbox(v3(0.0, 0.7, 6.42), v3(13.5, 0.2, 0.1), 0.08, 1)
+    m.mat = BRASS
+    m.rbox(v3(-16.4, 0.0, 0.0), v3(0.1, 2.2, 6.6), 0.0, 0)
+}
+
+/// Key widths in units for an 87-key board. Negative entries are gaps.
+priv fn keys() -> Vec<Vec<f32>> {
+    [
+        [1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -0.5, 1.0, 1.0, 1.0, 1.0, -0.5, 1.0, 1.0, 1.0, 1.0, -0.25, 1.0, 1.0, 1.0],
+        [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, -0.25, 1.0, 1.0, 1.0],
+        [1.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, -0.25, 1.0, 1.0, 1.0],
+        [1.75, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.25],
+        [2.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.75, -1.25, 1.0],
+        [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25, -0.25, 1.0, 1.0, 1.0],
+    ]
+}
+
+/// An 87-key board, its keys lit from below. Legends use the top half of the label atlas.
+pub fn keyboard(mut m: Mesh, name: str) {
+    m.begin("keyboard")
+    let home = m.xf
+    let u: f32 = 1.905
+    let wide = 18.25 * u
+    let step = m.step
+    m.step = 2.4
+    m.mat = METAL
+    m.xf = home.turn_x(4.0)
+    m.rbox(v3(0.0, 1.05, 0.0), v3(wide * 0.5 + 0.8, 0.75, 6.75), 0.45, 3)
+    m.strip(name, 87, 8)
+    let base = m.led.to_u64()
+    let first = m.routes[base]
+    let have = m.strips[m.strips.len() - 1].channels.to_u32()
+    let key: u64 = 0
+    let rows = keys()
+    for row in 0..6 {
+        let x = 0.0 - wide * 0.5
+        let z = (row.to_f32() - 2.5) * u + if row == 0 { -0.35 } else { 0.0 }
+        for w in rows[row] {
+            if w < 0.0 { x -= w * u
+                continue }
+            let mid = x + w * u * 0.5
+            m.led = (base + key).to_f32() + 0.5
+            m.led_span = 0.0
+            let column = std.f32.clamp((mid / wide + 0.5) * 4.0, 0.0, 3.99).to_u32()
+            let cell = column + if row < 3 { 0 } else { 4 }
+            m.routes[base + key] = first + cell * have / 8
+            m.mat = LED
+            m.step = 9.0
+            m.quad(v3(mid - w * u * 0.5, 1.84, z + u * 0.5), v3(w * u, 0.0, 0.0), v3(0.0, 0.0, 0.0 - u))
+            m.mat = KEYCAP
+            m.whole()
+            m.rbox(v3(mid, 2.45, z), v3(w * u * 0.5 - 0.09, 0.45, u * 0.5 - 0.09), 0.14, 1, FACE_DOWN, 0.13)
+            m.mat = GLYPH
+            m.cell(key, 17, 6, 0.0, 0.5, 1.0, 0.5)
+            m.quad(v3(mid - 0.62, 2.915, z + 0.62), v3(1.24, 0.0, 0.0), v3(0.0, 0.0, -1.24))
+            m.whole()
+            key += 1
+            x += w * u
+        }
+    }
+    m.xf = home
+    m.step = step
+    m.world()
+}
+
+/// A mouse with a lit skirt, wheel and logo, pointing to -Z.
+pub fn mouse(mut m: Mesh, name: str) {
+    m.begin("mouse")
+    let step = m.step
+    m.step = 0.8
+    m.mat = SHELL
+    m.skin(48, 14, { s, t =>
+        let a = s * std.f32.TAU
+        let (sa, ca) = (std.f32.sin(a), std.f32.cos(a))
+        let b = t * std.f32.HALF_PI
+        let rim = std.f32.pow(std.f32.cos(b).max(0.0), 0.55)
+        let waist = 1.0 - 0.13 * std.f32.cos(a * 2.0 + std.f32.PI) * (1.0 - t)
+        let z = sa * 6.2 * rim
+        v3(ca * 3.25 * rim * waist, 0.75 + std.f32.pow(std.f32.sin(b).max(0.0), 0.8) * (3.0 - 0.055 * (z + 1.0 - 2.4).max(0.0 - 3.0) * (z - 2.4)), z)
+    }, true)
+    m.mat = DARK
+    m.quad(v3(-0.05, 3.42, -1.2), v3(0.1, 0.0, 0.0), v3(0.0, -0.55, -4.4))
+    m.strip(name, 14, 2)
+    m.mat = LED
+    m.skin(48, 2, { s, t =>
+        let a = s * std.f32.TAU
+        let waist = 1.0 - 0.13 * std.f32.cos(a * 2.0 + std.f32.PI)
+        v3(std.f32.cos(a) * (3.3 - t * 0.02) * waist, 0.25 + t * 0.45, std.f32.sin(a) * (6.25 - t * 0.02))
+    }, true)
+    let home = m.xf
+    m.xf = home.at(0.0, 2.72, -3.5).turn_z(90.0)
+    m.lathe([p2(0.55, -0.32), p2(0.72, -0.2), p2(0.72, 0.2), p2(0.55, 0.32)], 18)
+    m.xf = home
+    m.step = step
+    m.world()
+}
+
+/// A cloth pad with a glowing hem.
+pub fn pad(mut m: Mesh, name: str, hx: f32, hz: f32) {
+    m.begin("pad")
+    let step = m.step
+    m.step = 1.6
+    m.mat = FABRIC
+    m.slab(rounded(hx, hz, 1.6, 5), 0.02, 0.35, 0.1)
+    m.strip(name, 20, 4)
+    m.mat = LED
+    m.tube(hem(hx, hz, 1.6), 0.2, 6)
+    m.step = step
+    m.world()
+}
+
+priv fn hem(hx: f32, hz: f32, r: f32) -> Vec<V3> {
+    let out: Vec<V3> = []
+    let ring = rounded(hx, hz, r, 4)
+    for p in ring { out.push(v3(p.x, 0.26, p.y)) }
+    out.push(v3(ring[0].x, 0.26, ring[0].y))
+    out
+}
+
+/// Headphones on a stand, ear cups on X.
+pub fn headset(mut m: Mesh, name: str) {
+    m.begin("headset")
+    let home = m.xf
+    let step = m.step
+    m.step = 1.4
+    m.mat = METAL
+    m.cylinder(6.2, 0.0, 0.9, 0.3, 40)
+    m.mat = PAINT
+    m.cylinder(0.75, 0.8, 24.2, 0.1, 16)
+    m.rbox(v3(0.0, 24.5, 0.0), v3(3.2, 0.5, 2.0), 0.4, 2)
+    m.mat = SHELL
+    m.skin(30, 8, { s, t =>
+        let a = (0.04 + s * 0.92) * std.f32.PI
+        let b = t * std.f32.TAU
+        let r = 9.1 + std.f32.cos(b) * 0.45
+        v3(std.f32.cos(a) * r * 0.98, 16.2 + std.f32.sin(a) * r * 1.03, std.f32.sin(b) * 1.75)
+    }, true)
+    m.strip(name, 16, 2)
+    let led = m.led
+    for i in 0..2 {
+        let side: f32 = if i == 0 { -1.0 } else { 1.0 }
+        m.xf = home.at(side * 8.4, 14.0, 0.0).turn_z(0.0 - side * 90.0)
+        m.mat = FABRIC
+        m.lathe([p2(2.6, -2.1), p2(3.7, -2.3), p2(4.3, -1.7), p2(4.3, -0.9), p2(3.9, -0.4)], 36)
+        m.mat = RUBBER
+        m.lathe([p2(0.0, -1.0), p2(2.5, -1.0), p2(2.6, -2.1)], 36)
+        m.mat = SHELL
+        m.lathe([p2(4.1, -0.6), p2(4.35, 0.1), p2(4.2, 0.9), p2(3.7, 1.35)], 36)
+        m.lathe([p2(3.2, 1.35), p2(2.6, 1.6), p2(0.0, 1.7)], 36)
+        m.mat = LED
+        m.led = led + i.to_f32() * 8.0
+        m.led_span = 7.9
+        m.lathe([p2(3.75, 1.3), p2(3.55, 1.5), p2(3.3, 1.5), p2(3.15, 1.3)], 36)
+    }
+    m.xf = home
+    m.step = step
+    m.world()
+}
+
+/// A desk speaker with two lit cones, facing +Z.
+pub fn speaker(mut m: Mesh, name: str) {
+    let home = m.xf
+    m.mat = PAINT
+    m.rbox(v3(0.0, 9.0, 0.0), v3(5.2, 8.6, 5.6), 0.8, 2)
+    m.strip(name, 8, 1)
+    let led = m.led
+    for i in 0..2 {
+        let big: f32 = if i == 0 { 3.9 } else { 2.0 }
+        m.xf = home.at(0.0, if i == 0 { 6.0 } else { 13.6 }, 5.62).turn_x(90.0)
+        m.mat = RUBBER
+        m.lathe([p2(big * 0.9, 0.12), p2(big * 0.72, 0.4), p2(big * 0.5, -0.6), p2(big * 0.3, -0.3), p2(0.0, 0.05)], 28)
+        m.led = led + i.to_f32() * 4.0
+        m.led_span = 3.9
+        m.mat = LED
+        m.torus(big, 0.16, 36, 6)
+    }
+    m.xf = home
+}

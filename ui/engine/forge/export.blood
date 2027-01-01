@@ -1,0 +1,112 @@
+/// The scene file: a JSON header, then packed vertex, index and light arrays.
+namespace forge
+
+priv fn put16(mut out: Vec<u8>, x: f32) {
+    let k = (std.f32.clamp(x, -32767.0, 32767.0).round().to_i64() + 65536).to_u64() % 65536
+    out.push((k % 256).to_u8())
+    out.push((k / 256).to_u8())
+}
+priv fn put8(mut out: Vec<u8>, x: f32) {
+    out.push(((std.f32.clamp(x * 127.0, -127.0, 127.0).round().to_i64() + 256).to_u64() % 256).to_u8())
+}
+priv fn put32(mut out: Vec<u8>, x: u64) {
+    out.push((x % 256).to_u8())
+    out.push((x / 256 % 256).to_u8())
+    out.push((x / 65536 % 256).to_u8())
+    out.push((x / 16777216 % 256).to_u8())
+}
+priv fn show3(p: V3) -> str { "[${p.x},${p.y},${p.z}]" }
+
+pub fn encode(m: Mesh, b: Baked) -> Vec<u8> {
+    let lo = v3(1e9, 1e9, 1e9)
+    let hi = v3(-1e9, -1e9, -1e9)
+    for w in m.verts {
+        lo = v3(lo.x.min(w.p.x), lo.y.min(w.p.y), lo.z.min(w.p.z))
+        hi = v3(hi.x.max(w.p.x), hi.y.max(w.p.y), hi.z.max(w.p.z))
+    }
+    let mid = lo.add(hi).mul(0.5)
+    let half = hi.sub(lo).mul(0.5)
+    let size = half.x.max(half.y).max(half.z)
+    let padded = (b.channels + 3) / 4 * 4
+    let scale: Vec<f32> = Vec.filled(padded, 0.0)
+    for i in 0..m.verts.len() {
+        for c in 0..b.channels { scale[c] = scale[c].max(b.light[i * b.channels + c]) }
+    }
+    // Triangles grouped by material, so the page can draw them in passes.
+    let sorted: Vec<u32> = []
+    let groups = ""
+    for mat in 0..32 {
+        let start = sorted.len()
+        for t in 0..m.idx.len() / 3 {
+            if m.verts[m.idx[t * 3].to_u64()].mat.to_u64() == mat {
+                for k in 0..3 { sorted.push(m.idx[t * 3 + k]) }
+            }
+        }
+        if sorted.len() > start {
+            if groups != "" { groups.push(",") }
+            groups.push("[$mat,$start,${sorted.len() - start}]")
+        }
+    }
+    let head = "{\"verts\":${m.verts.len()},\"indices\":${sorted.len()},\"mid\":${show3(mid)},\"size\":$size,\"channels\":${b.channels},\"stride\":$padded,\"groups\":[$groups],\"scale\":["
+    for c in 0..padded { head.push(if c > 0 { ",${scale[c]}" } else { "${scale[c]}" }) }
+    head.push("],\"routes\":[")
+    for i in 0..m.routes.len() { head.push(if i > 0 { ",${m.routes[i]}" } else { "${m.routes[i]}" }) }
+    head.push("],\"strips\":{")
+    for i in 0..m.strips.len() {
+        let s = m.strips[i]
+        if i > 0 { head.push(",") }
+        head.push("\"${s.name}\":[${s.base},${s.count},${s.channel},${s.channels}]")
+    }
+    head.push("},\"areas\":[")
+    for i in 0..m.areas.len() {
+        let a = m.areas[i]
+        if i > 0 { head.push(",") }
+        head.push("[${show3(a.o)},${show3(a.u)},${show3(a.v)}]")
+    }
+    head.push("],\"parts\":[")
+    for i in 0..m.parts.len() {
+        let p = m.parts[i]
+        if i > 0 { head.push(",") }
+        head.push("{\"name\":\"${p.name}\",\"at\":${show3(p.pivot.o)},\"x\":${show3(p.pivot.x)},\"y\":${show3(p.pivot.y)},\"z\":${show3(p.pivot.z)},\"lo\":${show3(p.lo)},\"hi\":${show3(p.hi)}}")
+    }
+    head.push("]}")
+    while head.len() % 4 != 0 { head.push(" ") }
+    let out: Vec<u8> = []
+    put32(mut out, head.len())
+    let text: [u8] = head
+    for c in text { out.push(c) }
+    for w in m.verts {
+        put16(mut out, (w.p.x - mid.x) / size * 32767.0)
+        put16(mut out, (w.p.y - mid.y) / size * 32767.0)
+        put16(mut out, (w.p.z - mid.z) / size * 32767.0)
+        put16(mut out, w.part.to_f32())
+    }
+    for w in m.verts {
+        put8(mut out, w.n.x)
+        put8(mut out, w.n.y)
+        put8(mut out, w.n.z)
+        out.push(0)
+    }
+    for w in m.verts {
+        for q in [w.u, w.v] {
+            let k = (std.f32.clamp(q, 0.0, 1.0) * 65535.0).round().to_u64()
+            out.push((k % 256).to_u8())
+            out.push((k / 256).to_u8())
+        }
+    }
+    for w in m.verts {
+        let k = (std.f32.max(w.led, 0.0) * 32.0).round().to_u64()
+        out.push((k % 256).to_u8())
+        out.push((k / 256 % 256).to_u8())
+        out.push(w.mat.to_u8())
+        out.push(0)
+    }
+    for i in sorted { put32(mut out, i.to_u64()) }
+    for i in 0..m.verts.len() {
+        for c in 0..padded {
+            let x: f32 = if c < b.channels && scale[c] > 0.0 { std.f32.sqrt((b.light[i * b.channels + c] / scale[c]).max(0.0)) } else { 0.0 }
+            out.push((std.f32.clamp(x, 0.0, 1.0) * 255.0).round().to_u8())
+        }
+    }
+    out
+}

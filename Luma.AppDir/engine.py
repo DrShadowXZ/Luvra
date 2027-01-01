@@ -122,6 +122,10 @@ def adapt(a,key,n):
     if 'frames' in item:item['frames']=[scale(row) for row in item['frames']]
     return dict(a,target=key,pattern=item)
 
+def last_state(profiles):
+    """The most recent lighting state. Early installs used the first name."""
+    old=profiles/'Eagle Last.json'
+    return old if old.exists() else profiles/'Luma Last.json'
 def saved(p,a):
     targets={k:g for k,_,g in groups(p['controllers'])}
     t=a['target']

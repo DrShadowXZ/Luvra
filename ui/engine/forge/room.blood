@@ -1,0 +1,376 @@
+/// A cutaway bedroom studio. The room is 260 by 220 cm and open toward +X and +Z.
+namespace forge
+
+priv fn boxed(mut m: Mesh, x: f32, y: f32, z: f32, hx: f32, hy: f32, hz: f32, r: f32) {
+    m.rbox(v3(x, y, z), v3(hx, hy, hz), r, if r > 0.0 { 2 } else { 0 })
+}
+
+pub fn room(water: bool) -> Mesh {
+    let m = Mesh.new()
+    let zero = Xf.identity()
+    shell(mut m)
+
+    // Desk along the back wall.
+    m.step = 4.0
+    m.mat = WOOD
+    boxed(mut m, 10.0, 73.0, -74.0, 90.0, 1.9, 32.0, 0.8)
+    m.mat = PAINT
+    for x in [-72.0f32, 92.0] {
+        boxed(mut m, x, 35.5, -102.0, 2.0, 35.5, 2.0, 0.4)
+        boxed(mut m, x, 35.5, -50.0, 2.0, 35.5, 2.0, 0.4)
+        boxed(mut m, x, 1.5, -76.0, 2.0, 1.5, 28.0, 0.4)
+    }
+    m.mat = SHELL
+    boxed(mut m, 66.0, 53.0, -76.0, 20.0, 17.0, 26.0, 1.0)
+    m.mat = METAL
+    for i in 0..3 { boxed(mut m, 66.0, 42.0 + i.to_f32() * 11.0, -49.6, 7.0, 0.5, 0.6, 0.3) }
+
+    // Everything on the desk uses one light channel per strip or two.
+    m.cap = 1
+    m.step = 2.6
+    m.xf = zero.at(71.0, 75.0, -80.0).turn_y(-14.0)
+    tower(mut m, water)
+    m.cap = 2
+    m.step = 2.0
+    m.xf = zero.at(-4.0, 75.0, -57.0).turn_y(3.0)
+    keyboard(mut m, "keyboard")
+    m.xf = zero.at(28.0, 75.0, -58.0).turn_y(-6.0)
+    pad(mut m, "mousemat", 10.0, 11.5)
+    m.xf = zero.at(28.0, 75.35, -57.0).turn_y(-14.0)
+    mouse(mut m, "mouse")
+    m.xf = zero.at(-68.0, 75.0, -68.0).turn_y(26.0)
+    headset(mut m, "headset")
+    m.cap = 1
+    m.xf = zero.at(-58.0, 75.0, -86.0).turn_y(14.0)
+    m.begin("speaker")
+    speaker(mut m, "speaker")
+    m.xf = zero.at(41.5, 75.0, -86.0).turn_y(-6.0)
+    m.begin("speaker2")
+    speaker(mut m, "speaker2")
+    m.world()
+    m.cap = 99
+    monitor(mut m)
+    m.xf = zero
+
+    chair(mut m)
+    cabinet(mut m)
+    plant(mut m, v3(-103.0, 0.0, 88.0))
+    lamp(mut m)
+    pedestal(mut m)
+    m
+}
+
+/// Floor, two walls, window, pictures and the ceiling light strip.
+priv fn shell(mut m: Mesh) {
+    let zero = Xf.identity()
+    // The ground the model stands on.
+    m.mat = FLOOR
+    m.step = 14.0
+    m.xf = zero.at(0.0, -12.0, 0.0)
+    m.lathe([p2(620.0, 0.0), p2(0.0, 0.0)], 72)
+    m.xf = zero
+    m.step = 4.5
+    m.mat = PLANKS
+    m.quad(v3(-130.0, 0.0, 110.0), v3(260.0, 0.0, 0.0), v3(0.0, 0.0, -220.0))
+    m.mat = SHELL
+    m.step = 9.0
+    m.rbox(v3(-4.0, -6.0, -4.0), v3(136.0, 5.9, 116.0), 1.5, 2, FACE_UP)
+    m.mat = WALL
+    m.step = 4.5
+    // Back wall, then the left wall around its window.
+    m.quad(v3(-130.0, 0.0, -110.0), v3(260.0, 0.0, 0.0), v3(0.0, 180.0, 0.0))
+    m.quad(v3(-130.0, 0.0, 110.0), v3(0.0, 0.0, -220.0), v3(0.0, 84.0, 0.0))
+    m.quad(v3(-130.0, 84.0, 110.0), v3(0.0, 0.0, -44.0), v3(0.0, 102.0, 0.0))
+    m.quad(v3(-130.0, 84.0, -34.0), v3(0.0, 0.0, -76.0), v3(0.0, 102.0, 0.0))
+    m.step = 1.8
+    m.quad(v3(-130.0, 180.0, -110.0), v3(260.0, 0.0, 0.0), v3(0.0, 28.0, 0.0))
+    m.quad(v3(-130.0, 186.0, 110.0), v3(0.0, 0.0, -220.0), v3(0.0, 22.0, 0.0))
+    m.mat = SHELL
+    m.step = 9.0
+    m.rbox(v3(-4.0, 104.0, -115.0), v3(136.0, 104.0, 4.9), 0.8, 1, FACE_FRONT)
+    m.rbox(v3(-135.0, 40.0, 0.0), v3(4.9, 44.0, 110.0), 0.0, 0, FACE_RIGHT)
+    m.rbox(v3(-135.0, 197.0, 0.0), v3(4.9, 11.0, 110.0), 0.0, 0, FACE_RIGHT)
+    m.rbox(v3(-135.0, 135.0, 88.0), v3(4.9, 51.0, 22.0), 0.0, 0, FACE_RIGHT)
+    m.rbox(v3(-135.0, 135.0, -72.0), v3(4.9, 51.0, 38.0), 0.0, 0, FACE_RIGHT)
+    // Window frame.
+    m.step = 4.0
+    m.mat = PAPER
+    boxed(mut m, -131.0, 84.0, 16.0, 7.0, 1.6, 53.0, 0.4)
+    boxed(mut m, -132.0, 187.0, 16.0, 3.5, 1.6, 52.0, 0.4)
+    boxed(mut m, -132.0, 135.0, 67.0, 3.5, 52.0, 1.6, 0.4)
+    boxed(mut m, -132.0, 135.0, -35.0, 3.5, 52.0, 1.6, 0.4)
+    boxed(mut m, -132.0, 135.0, 16.0, 2.0, 50.0, 1.2, 0.3)
+    boxed(mut m, -132.0, 142.0, 16.0, 2.0, 1.2, 50.0, 0.3)
+    m.mat = VIEW
+    m.cell(0, 1, 1, 0.0, 0.0, 1.0, 0.4375)
+    m.quad(v3(-137.0, 74.0, 74.0), v3(0.0, 0.0, -140.0), v3(0.0, 116.0, 0.0))
+    m.whole()
+    m.mat = PAPER
+    // Skirting.
+    boxed(mut m, 0.0, 4.0, -109.2, 130.0, 4.0, 0.9, 0.3)
+    boxed(mut m, -129.2, 4.0, 0.0, 0.9, 4.0, 110.0, 0.3)
+
+    // Ceiling cove: one run along both walls.
+    m.strip("cove", 48, 10)
+    let base = m.led
+    m.mat = LED
+    m.step = 3.0
+    m.led_span = 21.9
+    m.xf = zero.at(-122.0, 203.0, 0.0).turn_y(90.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(106.0, 0.6, 0.8), 0.3, 1)
+    m.led = base + 22.0
+    m.led_span = 25.9
+    m.xf = zero.at(4.0, 203.0, -102.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(126.0, 0.6, 0.8), 0.3, 1)
+    m.xf = zero
+
+    // Framed pictures over the desk: saved looks.
+    for i in 0..5 {
+        let x = -58.0 + i.to_f32() * 25.0
+        let y = if i % 2 == 0 { 172.0 } else { 166.0 }
+        m.xf = zero.at(x, y, -108.6)
+        m.begin("frame$i")
+        m.mat = PAINT
+        m.step = 3.0
+        m.rbox(v3(0.0, 0.0, 0.0), v3(11.2, 13.6, 1.3), 0.4, 2)
+        m.mat = PAPER
+        m.rbox(v3(0.0, 0.0, 0.7), v3(10.2, 12.6, 0.8), 0.0, 0)
+        m.mat = DECAL
+        m.cell(i, 5, 1, 0.0, 0.0, 1.0, 0.25)
+        m.step = 30.0
+        m.quad(v3(-9.0, -11.4, 1.62), v3(18.0, 0.0, 0.0), v3(0.0, 22.8, 0.0))
+        m.whole()
+        m.world()
+    }
+    // Wall dimmer and thermostat right of the desk.
+    m.step = 2.0
+    m.xf = zero.at(61.0, 145.0, -109.6).turn_x(90.0)
+    m.mat = PAPER
+    m.rbox(v3(0.0, 0.4, 0.0), v3(6.6, 0.7, 6.6), 0.5, 2)
+    m.begin("dimmer")
+    m.lathe([p2(4.6, 0.8), p2(4.4, 3.4), p2(4.1, 3.8), p2(0.0, 3.8)], 48)
+    m.mat = ACCENT
+    m.rbox(v3(0.0, 3.8, -3.0), v3(0.35, 0.15, 1.1), 0.1, 1)
+    m.world()
+    m.xf = zero.at(84.0, 145.0, -109.6).turn_x(90.0)
+    m.begin("thermostat")
+    m.mat = METAL
+    m.lathe([p2(8.0, 0.0), p2(8.0, 2.2), p2(7.6, 2.7), p2(7.0, 2.7)], 56)
+    m.mat = DECAL
+    m.uv = (0.0, 0.25, 0.25, 0.25)
+    m.disc(7.0, 2.75, 56)
+    m.whole()
+    m.mat = DARK
+    m.disc(7.05, 2.66, 40)
+    m.world()
+
+    // Rug.
+    m.xf = zero.at(-6.0, 0.0, 18.0)
+    m.mat = RUG
+    m.step = 3.4
+    m.slab(rounded(84.0, 54.0, 12.0, 6), 0.0, 1.1, 0.5)
+    m.xf = zero
+
+    // Moon or sun through the window, then a soft light over the open side.
+    m.panel(v3(-190.0, 190.0, 30.0), v3(10.0, 0.0, 0.0), 110.0, 110.0)
+    m.panel(v3(170.0, 330.0, 190.0), v3(0.0, 40.0, 0.0), 220.0, 160.0)
+}
+
+priv fn monitor(mut m: Mesh) {
+    let zero = Xf.identity()
+    m.xf = zero.at(-8.0, 75.0, -86.0)
+    m.begin("monitor")
+    m.step = 3.0
+    m.mat = METAL
+    m.rbox(v3(0.0, 0.5, 0.0), v3(15.0, 0.5, 10.0), 0.3, 2)
+    m.rbox(v3(0.0, 17.0, -4.0), v3(3.0, 17.0, 1.0), 0.3, 1)
+    m.mat = DARK
+    m.rbox(v3(0.0, 38.0, 0.0), v3(43.2, 24.9, 1.4), 0.6, 2)
+    m.mat = SCREEN
+    m.cell(0, 1, 1, 0.0, 0.4375, 1.0, 0.5625)
+    m.quad(v3(-42.4, 14.15, 1.45), v3(84.8, 0.0, 0.0), v3(0.0, 47.7, 0.0))
+    m.whole()
+    m.strip("backlight", 18, 3)
+    m.mat = LED
+    m.rbox(v3(0.0, 38.0, -3.6), v3(36.0, 0.9, 0.5), 0.3, 1)
+    m.world()
+}
+
+priv fn chair(mut m: Mesh) {
+    let home = Xf.identity().at(-8.0, 1.1, 24.0).turn_y(120.0)
+    m.xf = home
+    m.begin("chair")
+    m.step = 3.0
+    m.mat = DARK
+    for i in 0..5 {
+        m.xf = home.turn_y(i.to_f32() * 72.0)
+        m.rbox(v3(14.0, 6.5, 0.0), v3(15.0, 1.3, 1.9), 0.8, 2)
+        m.xf = m.xf.at(27.0, 2.6, 0.0).turn_x(90.0)
+        m.cylinder(2.6, -1.6, 1.6, 0.5, 18)
+    }
+    m.xf = home
+    m.mat = METAL
+    m.cylinder(2.2, 6.0, 42.0, 0.4, 20)
+    m.mat = SHELL
+    m.rbox(v3(0.0, 46.0, 0.0), v3(23.0, 4.0, 23.0), 3.6, 4)
+    m.xf = home.at(0.0, 80.0, -23.0).turn_x(-9.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(21.0, 31.0, 4.0), 3.6, 4)
+    m.mat = ACCENT
+    m.rbox(v3(0.0, 24.0, 3.4), v3(12.0, 5.0, 2.6), 2.2, 3)
+    m.mat = DARK
+    m.xf = home
+    for x in [-26.0f32, 26.0] {
+        m.rbox(v3(x, 65.0, 1.0), v3(2.8, 1.4, 12.0), 1.2, 2)
+        m.rbox(v3(x, 54.0, -4.0), v3(1.2, 11.0, 1.8), 0.6, 2)
+    }
+    m.world()
+}
+
+/// Low cabinet under the window with a record player and a row of records.
+priv fn cabinet(mut m: Mesh) {
+    let zero = Xf.identity()
+    m.xf = zero
+    m.step = 3.6
+    m.mat = WOOD
+    boxed(mut m, -108.0, 56.0, 12.0, 20.0, 1.8, 58.0, 0.6)
+    boxed(mut m, -108.0, 12.0, 12.0, 20.0, 1.8, 58.0, 0.6)
+    boxed(mut m, -108.0, 34.0, -44.6, 20.0, 21.0, 1.6, 0.4)
+    boxed(mut m, -108.0, 34.0, 68.6, 20.0, 21.0, 1.6, 0.4)
+    boxed(mut m, -108.0, 34.0, 12.0, 19.6, 21.0, 1.4, 0.4)
+    m.mat = DARK
+    boxed(mut m, -126.0, 34.0, 12.0, 0.8, 21.0, 57.0, 0.0)
+    for z in [-38.0f32, 62.0] {
+        for x in [-122.0f32, -94.0] {
+            m.xf = zero.at(x, 0.0, z)
+            m.cylinder(1.6, 0.0, 10.6, 0.3, 12)
+        }
+    }
+    m.xf = zero
+    m.strip("shelf", 16, 3)
+    m.mat = LED
+    m.xf = zero.at(-90.4, 53.4, 12.0).turn_y(90.0)
+    m.rbox(v3(0.0, 0.0, 0.0), v3(55.0, 0.4, 0.5), 0.2, 1)
+    m.xf = zero
+    // Twelve records, one per motion style. Pull one out to play it.
+    for i in 0..12 {
+        let z = 18.6 + i.to_f32() * 3.9
+        m.xf = zero.at(-106.0, 13.9, z)
+        m.begin("record$i")
+        m.step = 5.0
+        m.mat = DECAL
+        m.uv = (0.25 + i.to_f32() / 12.0 * 0.75, 0.25, 0.0625, 0.25)
+        m.quad(v3(15.55, 0.2, 1.5), v3(0.0, 0.0, -3.0), v3(0.0, 31.0, 0.0))
+        m.whole()
+        m.mat = PAPER
+        m.rbox(v3(0.0, 15.7, 0.0), v3(15.5, 15.6, 1.55), 0.0, 0)
+        m.world()
+    }
+    m.mat = PAINT
+    m.step = 4.0
+    for i in 0..4 { boxed(mut m, -107.0, 28.0 - (i % 2).to_f32() * 3.0, -36.0 + i.to_f32() * 6.0, 13.0, 14.0 - (i % 2).to_f32() * 3.0, 2.4, 0.3) }
+
+    // Record player.
+    m.xf = zero.at(-107.0, 57.8, -10.0)
+    m.begin("player")
+    m.step = 2.4
+    m.mat = SHELL
+    m.rbox(v3(0.0, 4.0, 0.0), v3(16.5, 3.4, 21.0), 0.8, 3)
+    m.mat = METAL
+    m.lathe([p2(14.4, 7.4), p2(14.4, 8.2), p2(14.0, 8.5), p2(13.4, 8.5)], 60)
+    m.tube([v3(-10.0, 12.0, 17.0), v3(-9.0, 12.4, 10.0), v3(-6.0, 11.0, 6.0), v3(-3.0, 9.6, 3.0)], 0.45, 8)
+    m.xf = zero.at(-117.0, 65.0, 7.0)
+    m.cylinder(2.0, 0.0, 5.0, 0.4, 20)
+    m.xf = zero.at(-107.0, 57.8, -10.0)
+    m.begin("vinyl")
+    m.mat = VINYL
+    m.lathe([p2(13.6, 8.4), p2(13.6, 8.8), p2(4.4, 8.8)], 60)
+    m.mat = ACCENT
+    m.lathe([p2(4.4, 8.8), p2(0.6, 8.82), p2(0.5, 9.8), p2(0.0, 9.8)], 40)
+    m.mat = PAPER
+    m.rbox(v3(2.6, 8.84, 0.0), v3(0.9, 0.02, 0.5), 0.0, 0)
+    m.world()
+    m.xf = zero
+}
+
+priv fn plant(mut m: Mesh, at: V3) {
+    let zero = Xf.identity().at(at.x, at.y, at.z)
+    m.xf = zero
+    m.step = 3.0
+    m.mat = PAPER
+    m.lathe([p2(9.0, 0.0), p2(12.5, 22.0), p2(13.0, 23.0), p2(12.4, 23.6), p2(11.4, 22.0)], 36)
+    m.mat = DARK
+    m.disc(11.8, 21.0, 24)
+    m.mat = LEAF_GREEN
+    for i in 0..19 {
+        let k = i.to_f32()
+        let lean = 0.35 + 0.65 * std.f32.fract(k * 0.618)
+        let long = (34.0 + 34.0 * std.f32.fract(k * 0.377 + 0.2)) * (if std.f32.cos(k * 137.5 * std.f32.PI / 180.0) < -0.1 { 0.5 } else { 1.0 })
+        m.xf = zero.at(0.0, 21.0, 0.0).turn_y(k * 137.5)
+        m.skin(9, 4, { s, t =>
+            let w = std.f32.sin((s * 0.94 + 0.03) * std.f32.PI) * 5.4
+            let out = s * long * lean
+            let up = long * (s - 0.55 * s * s * lean)
+            v3(out, up - std.f32.abs(t - 0.5) * 0.0 + std.f32.abs(t - 0.5) * w * 0.5, (t - 0.5) * 2.0 * w)
+        })
+    }
+    m.xf = Xf.identity()
+}
+
+/// Corner floor lamp: a tall light bar.
+priv fn lamp(mut m: Mesh) {
+    let home = Xf.identity().at(-112.0, 0.0, -92.0)
+    m.xf = home
+    m.step = 3.0
+    m.mat = DARK
+    m.cylinder(10.0, 0.0, 1.6, 0.4, 36)
+    m.xf = home.at(0.0, 78.0, 0.0).turn_z(90.0)
+    m.strip("lamp", 20, 4)
+    m.mat = LED
+    m.rbox(v3(0.0, 0.0, 0.0), v3(74.0, 1.1, 1.1), 0.7, 2)
+    m.xf = Xf.identity()
+}
+
+/// The standing fan that shows and sets cooling.
+priv fn pedestal(mut m: Mesh) {
+    let home = Xf.identity().at(104.0, 0.0, 34.0)
+    m.xf = home
+    m.begin("stand")
+    m.step = 3.0
+    m.mat = SHELL
+    m.cylinder(17.0, 0.0, 2.4, 0.8, 44)
+    m.mat = METAL
+    m.cylinder(1.5, 2.0, 74.0, 0.3, 18)
+    m.xf = home.at(0.0, 84.0, 0.0).turn_y(-52.0).turn_x(82.0)
+    m.begin("breeze")
+    m.mat = SHELL
+    m.lathe([p2(0.0, -14.0), p2(5.0, -13.6), p2(6.0, -11.0), p2(6.0, -4.0)], 28)
+    m.mat = METAL
+    for i in 0..5 {
+        let k = i.to_f32()
+        m.xf = m.parts[m.parts.len() - 1].pivot.at(0.0, 3.4 - k * k * 0.12, 0.0)
+        m.torus(4.6 + k * 4.1, 0.28, 60, 6)
+    }
+    for i in 0..18 {
+        m.xf = m.parts[m.parts.len() - 1].pivot.turn_y(i.to_f32() * 20.0)
+        m.tube([v3(4.4, 3.5, 0.0), v3(14.0, 2.9, 0.0), v3(21.2, 1.2, 0.0), v3(21.6, -1.6, 0.0), v3(14.0, -4.4, 0.0), v3(5.4, -5.0, 0.0)], 0.2, 5)
+    }
+    let hub = m.parts[m.parts.len() - 1].pivot
+    m.xf = hub
+    m.mat = SHELL
+    m.lathe([p2(4.6, 3.4), p2(4.3, 4.0), p2(0.0, 4.2)], 28)
+    m.begin("spin:breeze")
+    m.mat = BLADE
+    m.step = 3.0
+    let start = m.verts.len()
+    for b in 0..5 {
+        m.xf = hub.turn_y(b.to_f32() * 72.0)
+        m.skin(9, 6, { s, t =>
+            let r = 3.0 + 16.2 * s
+            let a = 0.4 * s + (t - 0.5) * (0.98 - 0.18 * s)
+            v3(std.f32.cos(a) * r, (0.5 - t) * 5.6, std.f32.sin(a) * r)
+        })
+    }
+    m.rotors.push(Rotor { start, stride: (m.verts.len() - start) / 5, blades: 5 })
+    m.world()
+    m.xf = Xf.identity()
+}
