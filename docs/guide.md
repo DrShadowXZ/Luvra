@@ -49,7 +49,7 @@ Use This computer → Copy the report and review the text before sharing. Includ
 
 ## Build and test
 
-See [release review and build instructions](../REVIEW.md) for the offline build, source archives and library replacement. The legacy build-public.sh creates a separate online setup build.
+See [release review and build instructions](../REVIEW.md) for the offline build, source archives and library replacement. packaging/build-setup.sh creates a small setup build that downloads the bundled programs on first start.
 
 ## Design and share a lighting effect
 

@@ -11,14 +11,14 @@ jobs:
           python3 -B tests/test_engine.py
           python3 -B tests/test_cooling.py
           python3 -m py_compile Luma.AppDir/*.py tools/*/*.py
-          for file in *.sh tools/*/*.sh Luma.AppDir/{AppRun,lighting,cooling,webengine}; do bash -n "$file"; done
+          for file in packaging/*.sh tools/*/*.sh ui/engine/*.sh Luma.AppDir/{AppRun,lighting,cooling,webengine}; do bash -n "$file"; done
           node tests/test_pulse.mjs
           node ui/build.mjs
       - run: |
           sudo apt-get update
           sudo apt-get install -y squashfs-tools
-          bash -n bootstrap
-          bash build-public.sh
+          bash -n packaging/bootstrap
+          bash packaging/build-setup.sh
           ./Luvra-$(<Luma.AppDir/VERSION)-setup.AppImage --appimage-extract
           cmp LICENSE squashfs-root/LICENSE
           for name in rig console halo room swarm singularity; do test -s squashfs-root/Luma.AppDir/pages/$name.html; done

@@ -10,7 +10,7 @@ private_root=""
 missing=()
 while read -r path hash; do
  case $path in app/*|runtime/*) [[ -d $FLATPAK_ROOT/$path/files ]] || missing+=("$path");; esac
-done < components
+done < packaging/components
 if ((${#missing[@]})) && command -v flatpak >/dev/null && [[ ${1:-} != --self-test ]]; then
  question="Download the lighting engine, its plugins, cooling engine and KDE 6.12 from Flathub into a temporary Flatpak directory? This may require several GB. Luvra keeps a private copy of the runtime."
  consent() {
@@ -40,7 +40,7 @@ ${missing[*]}"
  elif command -v zenity >/dev/null; then zenity --error --text="$message"; fi
  exit 1
 fi
-bash bundle.sh
+bash packaging/bundle.sh
 if [[ -n $private_root ]]; then rm -rf -- "$private_root"; trap - EXIT; fi
 if [[ ${1:-} == --self-test ]]; then exec ./Luma.AppDir/AppRun "$@"; fi
 ./Luma.AppDir/AppRun --install-runtime

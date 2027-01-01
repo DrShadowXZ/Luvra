@@ -14,7 +14,7 @@ Keep the source ZIP, Launcher.tar, Applications.tar, Runtime.tar, Qt.tar, Chromi
 
 ## Repackage
 
-Use a fresh checkout on x86-64 Linux. Install GCC, GNU make, patch, binutils, Python 3.11+, tar, coreutils, patchelf, squashfs-tools and Node.js 22+ for building. Prepare the five Flatpak revisions in components under /var/lib/flatpak or set FLATPAK_ROOT to a matching installation. These steps reproduce packaging from those binaries. Building the dependencies themselves uses their respective upstream toolchains and manifests. Run inside the extracted source directory with release assets in its parent.
+Use a fresh checkout on x86-64 Linux. Install GCC, GNU make, patch, binutils, Python 3.11+, tar, coreutils, patchelf, squashfs-tools and Node.js 22+ for building. Prepare the five Flatpak revisions in packaging/components under /var/lib/flatpak or set FLATPAK_ROOT to a matching installation. These steps reproduce packaging from those binaries. Building the dependencies themselves uses their respective upstream toolchains and manifests. Run inside the extracted source directory with release assets in its parent.
 
 ```sh
 set -eu
@@ -22,11 +22,11 @@ set -eu
 bash tools/sources/verify-inputs.sh
 tar xf ../Launcher.tar
 bash launcher/build-launcher.sh
-bash bundle.sh
+bash packaging/bundle.sh
 cmp Luma.AppDir/third-party/inventory.sha256 <(tar xOf ../Notices.tar.gz third-party/inventory.sha256)
 tar xf ../Notices.tar.gz -C Luma.AppDir
 node ui/build.mjs
-bash build.sh
+bash packaging/build.sh
 ```
 
 The interface lives in ui/. `node ui/build.mjs` writes one page per scene to Luma.AppDir/pages and needs no packages. `bash ui/engine/build.sh` rebuilds the compiled light engine and the baked scenes and needs Blood 0.0.29 or newer.
@@ -39,7 +39,9 @@ In an empty directory run the AppImage with --appimage-extract. Replace compatib
 
 ## Verification scope
 
-These results are from version 1.0.0. They were not repeated for 1.1.0, which changes the interface and keeps the same bundled programs and libraries.
+Version 1.1.0 changes the interface and the build scripts. Its bundled programs and libraries are the ones from 1.0.0, and all 875 files match the payload inventory. Two separate builds from the source package gave the same AppImage byte for byte. The self-test opened every page of the six scenes in a desktop session. Lighting and cooling were checked with example devices, not with physical ones.
+
+The results below are from 1.0.0 and were not repeated for 1.1.0.
 
 A clean rebuild from the packaged sources and pinned Flatpak binaries matched the AppImage byte for byte. The payload inventory covers 875 files. Checks matched 12,724 Git blob entries counting repeats, 765 application archive records and all available hashes in runtime-correspondence.json. The network-disabled Debian 12 and Ubuntu 24.04 tests rendered seven pages. Debian also ran with changed RPATHs in Qt Core, WebEngine Core and the PySide QtCore binding. The tests use virtual displays without physical devices. They do not validate controller permissions, suspend, native file dialogs or hardware access.
 

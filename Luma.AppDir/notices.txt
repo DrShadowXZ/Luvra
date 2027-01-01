@@ -22,4 +22,5 @@ Matching source and build instructions accompany the same release in
 Luvra-1.1.0-source.zip, Launcher.tar, Applications.tar, Qt.tar, Chromium.tar.gz,
 Runtime.tar and Notices.tar.gz. See REVIEW.md in the source package.
 The interface fonts use the SIL Open Font License 1.1 and the Apache License 2.0.
-See pages/fonts.txt for their authors and terms.
+See pages/fonts.txt for their authors and terms. The light engine of the interface is
+compiled with Blood and contains parts of its MIT runtime. See pages/blood.txt.

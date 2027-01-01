@@ -14,14 +14,12 @@
 
 ## Get started
 
-Download the file that ends in **-x86_64.AppImage** from the [latest release](https://github.com/DrShadowXZ/Luvra/releases/latest). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
+Download **Luvra-1.1.0-x86_64.AppImage** from the [latest release](https://github.com/DrShadowXZ/Luvra/releases/latest). That single file contains the app and its runtime. Open a terminal in the download folder and run as your desktop user.
 
 ```sh
 chmod +x Luvra-*-x86_64.AppImage
 ./Luvra-*-x86_64.AppImage
 ```
-
-The 3D scenes start with version 1.1.0. Version 1.0.0 has the earlier flat dashboard.
 
 Luvra runs offline without FUSE. It needs Bash, standard GNU tools, graphics drivers, fonts and executable temporary storage. The first launch installs a private runtime and user services. Background features use systemd and logind.
 

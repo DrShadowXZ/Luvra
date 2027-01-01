@@ -8,4 +8,4 @@ while read -r path rev; do
       actual=$(basename "$(realpath "$root/$path")")
       if [[ "$actual" != "$rev" ]]; then echo "Revision mismatch for $path ($actual instead of $rev)" >&2; exit 1; fi;;
   esac
-done < components
+done < packaging/components
