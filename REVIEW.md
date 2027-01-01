@@ -1,4 +1,4 @@
-# Luvra 1.0.0 offline release
+# Luvra 1.1.0 offline release
 
 Keep the source ZIP, Launcher.tar, Applications.tar, Runtime.tar, Qt.tar, Chromium.tar.gz, Notices.tar.gz and SHA256SUMS beside the AppImage in the same public release. Keep all source assets accessible without extra charge for the duration of binary distribution. GitHub’s automatic repository archive omits dependency sources. The app runs without downloading those archives.
 
@@ -14,19 +14,22 @@ Keep the source ZIP, Launcher.tar, Applications.tar, Runtime.tar, Qt.tar, Chromi
 
 ## Repackage
 
-Use a fresh checkout on x86-64 Linux. Install GCC, GNU make, patch, binutils, Python 3.11+, tar, coreutils, patchelf and squashfs-tools for building. Prepare the five Flatpak revisions in components under /var/lib/flatpak or set FLATPAK_ROOT to a matching installation. These steps reproduce packaging from those binaries. Building the dependencies themselves uses their respective upstream toolchains and manifests. Run inside the extracted source directory with release assets in its parent.
+Use a fresh checkout on x86-64 Linux. Install GCC, GNU make, patch, binutils, Python 3.11+, tar, coreutils, patchelf, squashfs-tools and Node.js 22+ for building. Prepare the five Flatpak revisions in components under /var/lib/flatpak or set FLATPAK_ROOT to a matching installation. These steps reproduce packaging from those binaries. Building the dependencies themselves uses their respective upstream toolchains and manifests. Run inside the extracted source directory with release assets in its parent.
 
 ```sh
 set -eu
 (cd .. && sha256sum -c SHA256SUMS)
-bash verify-inputs.sh
+bash tools/sources/verify-inputs.sh
 tar xf ../Launcher.tar
 bash launcher/build-launcher.sh
 bash bundle.sh
 cmp Luma.AppDir/third-party/inventory.sha256 <(tar xOf ../Notices.tar.gz third-party/inventory.sha256)
 tar xf ../Notices.tar.gz -C Luma.AppDir
+node ui/build.mjs
 bash build.sh
 ```
+
+The interface lives in ui/. `node ui/build.mjs` writes one page per scene to Luma.AppDir/pages and needs no packages. `bash ui/engine/build.sh` rebuilds the compiled light engine and the baked scenes and needs Blood 0.0.29 or newer.
 
 For modified builds regenerate inventory and notices and update source packages. Do not overwrite a changed inventory with release metadata.
 
@@ -35,6 +38,8 @@ For modified builds regenerate inventory and notices and update source packages.
 In an empty directory run the AppImage with --appimage-extract. Replace compatible objects in squashfs-root/lib, lib/python3.14/site-packages or plugins under that root. Run squashfs-root/AppRun --self-test in a desktop session. For regular use back up ~/.config/luma and run squashfs-root/AppRun --install-runtime followed by squashfs-root/AppRun. The install updates the per-user runtime and services. No signature check prevents replacement.
 
 ## Verification scope
+
+These results are from version 1.0.0. They were not repeated for 1.1.0, which changes the interface and keeps the same bundled programs and libraries.
 
 A clean rebuild from the packaged sources and pinned Flatpak binaries matched the AppImage byte for byte. The payload inventory covers 875 files. Checks matched 12,724 Git blob entries counting repeats, 765 application archive records and all available hashes in runtime-correspondence.json. The network-disabled Debian 12 and Ubuntu 24.04 tests rendered seven pages. Debian also ran with changed RPATHs in Qt Core, WebEngine Core and the PySide QtCore binding. The tests use virtual displays without physical devices. They do not validate controller permissions, suspend, native file dialogs or hardware access.
 
